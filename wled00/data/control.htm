@@ -33,7 +33,7 @@
 	</svg>
 	<main class="window" aria-label="WLED controller">
 		<header class="topbar">
-			<div class="identity"><span class="device-mark"><svg aria-hidden="true" class="icon"><use href="#icon-light"/></svg></span><div><h1 id="device-name">WLED</h1><span id="connection">Connecting…</span></div></div>
+			<div class="identity"><span class="device-mark" aria-label="WLED">WLED</span><div><h1 id="device-name">WLED</h1><span id="connection">Connecting…</span></div></div>
 			<div class="global-controls" aria-label="All lights">
 				<label class="range-label global-brightness">All lights <output id="brightness-value">—</output><input id="brightness" aria-label="Brightness of all lights" type="range" min="1" max="255" value="128" disabled></label>
 				<button id="power" class="power" aria-label="Power of all lights" aria-pressed="false" disabled><svg aria-hidden="true" class="icon"><use href="#icon-power"/></svg><span id="power-label">Off</span></button>
@@ -47,6 +47,7 @@
 		<div class="workspace">
 			<section class="stage" aria-label="Live lighting preview">
 				<div class="stage-toolbar">
+					<h2 class="stage-title">Live preview</h2>
 					<div class="segmented" aria-label="Preview mode"><button id="scene-tab" aria-pressed="true">Scene</button><button id="strips-tab" aria-pressed="false">Strips</button></div>
 					<div class="stage-actions"><button id="paths-button" aria-label="Show strip paths" aria-pressed="true" title="Show strip paths"><svg aria-hidden="true" class="icon"><use href="#icon-path"/></svg><span>Paths</span></button><button id="layout-button" aria-label="Edit strip layout" title="Edit strip layout"><svg aria-hidden="true" class="icon"><use href="#icon-layout"/></svg><span>Layout</span></button></div>
 				</div>

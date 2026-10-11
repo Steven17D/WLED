@@ -1,8 +1,10 @@
 # Canvas control interface
 
-`/control` is a device-hosted, dependency-free dark interface. It keeps a fixed
-outer window, a bounded scene, and separate scrolling areas for controls and
-popup sheets. The existing `/` and `/canvas` interfaces remain available.
+`/control` is a device-hosted, dependency-free dark website. It fills the viewport
+with a responsive page header and preview/control columns, bounded to a
+1440-pixel content width. The document stays fixed while controls and dialogs
+scroll within their own regions. The existing `/` and `/canvas` interfaces remain
+available.
 
 ## Controls and data
 
@@ -199,6 +201,79 @@ during the read-only review, so lighting-state equality is not claimed. No
 device writes or firmware upload were performed. The compressed control page is
 35,690 bytes. Asset generation, all 19 existing Node tests and ESP32/Office C3
 compilation passed after the final source changes.
+
+## Website layout and destination review
+
+The latest local iteration replaces the floating desktop-window frame and
+wallpaper with a full-height web page, a WLED wordmark, a larger device heading
+and aligned preview/control panels. Dialogs use quieter twelve-pixel corners.
+Intermediate desktop widths keep their preview toolbar contained; phones retain
+the fixed viewport and bounded controls.
+
+Embedded native pages share scoped web typography, field spacing, visible Help,
+focus indicators and contained wide tables. File manager switches from a fixed
+desktop layout to a stacked tree/editor on phones; Ace keeps its syntax colors
+on graphite surfaces. Custom palettes receives the controller-derived stop
+cache expected by its native editor, then recalculates marker geometry after
+styling. Styling and titles follow each actual iframe destination, including
+Classic navigation into Files, Palettes and PixelForge. PIN challenges keep the
+native form layout and validation. Plain-root navigation returns to Settings
+instead of embedding another controller page.
+
+Unhandled Escape from embedded pages and their same-origin child frames closes
+the enclosing dialog and restores its opener focus. Native widgets can consume
+Escape first; open native dialogs retain their keyboard behavior.
+
+The Classic first-run reporting prompt scrolls within its frame, so Skip
+reporting stays reachable on the smallest phone. PixelForge has contained text
+fields and whole-word tab labels. These changes preserve native reporting
+choices, upload handlers, firmware settings and standalone interface styles.
+
+Selected segments and advanced controls have explicit return paths. Segment
+New/Delete confirmations return to their parent, and Segment Apply, Transition
+Apply and Timer actions stay in fixed dialog footers.
+
+The local fixture now supplies populated native hardware/pin/configuration,
+palette and file-editor data, network scan results, native Peek routes, the
+stock JSON aliases, an empty instance list and the optional native skin.
+All data is labelled simulated. A complete fixture snapshot can be restored
+after interaction checks. No fixture data is presented as controller readback.
+
+Qualification at 1440×900, 1080×760, 390×844 and 320×568 passed all 348 final
+interaction records: 108 custom-dialog layout checks, 38 custom behavior checks,
+56 Settings destination layouts, 56 Back/focus checks, 43 simulator command
+checks, 31 nested workflows and 16 dynamic-form/Escape checks. These are check
+records, not a claim that every firmware operation was executed. Additional
+independent visual and source reviews found no remaining layout or source
+blockers.
+
+The command checks exercised actual power, brightness, RGBW/CCT, effect/palette,
+parameter, timer, transition, orientation, selected-segment, preset/playlist CRUD,
+layout Save/Discard and JSON readback. A native Wi-Fi form rejected invalid input
+and submitted the expected payload to the simulator. Dynamic hardware, schedule,
+matrix and palette controls were opened. Classic's four tabs, Info, Instance
+List, Peek, new preset/playlist forms and all three PixelForge tabs were checked.
+Peek decoded fixture L2 frames and its Strips checkbox changed the path overlay.
+Selecting an actual file-tree leaf loaded the existing preset JSON into Ace.
+
+Regression evidence reproduced phone overflow before the fixes (Wi-Fi 59 px,
+Time 56 px, Sync 3 px, File manager 584 px); the final route matrix has no outer
+horizontal overflow. Escape inside a native GPIO form originally left the outer
+dialog open; final keyboard checks pass for GPIO fields, palette input, Ace and
+Peek's nested checkbox, while a widget consuming Escape retains the dialog.
+PixelForge's selected tab uses white text on `#096cda` (5.04:1 contrast).
+
+The complete simulator state, metadata, presets, request log and fault flags
+were restored exactly after the command tests. Office was checked read-only:
+all native destinations loaded, hardware and file-manager layouts fit a phone,
+and fresh lighting-state, configuration and preset snapshots match the starting
+backup. No real controller writes, upload, reboot/reset, file mutation or
+telemetry reporting were performed. Those operations are not qualified by this
+presentation review.
+
+Final asset generation, all 19 existing Node tests, JavaScript syntax/diff checks
+and both `esp32dev` and `office_c3_canvas` builds passed. The compressed control
+page is 37,384 bytes. Generated firmware headers remain uncommitted.
 
 ## Apple-inspired refinement qualification
 

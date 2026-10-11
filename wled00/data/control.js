@@ -166,28 +166,28 @@ function pick(kind) {
 	search.oninput=()=>fill(!search.value.trim());search.addEventListener('search',()=>fill(!search.value.trim()));fill();search.focus({preventScroll:true});requestAnimationFrame(revealCurrent);
 }
 ui('effect-button').onclick=()=>pick('fx');ui('palette-button').onclick=()=>pick('pal');
-ui('target-button').onclick=()=>{const body=openSheet('Adjust',null,{anchor:ui('target-button'),kind:'target'});for(const item of model.state.seg){const row=button('',()=>{model.target=item.id;render();closeSheet();draw();},'menu-row');row.append(node('span',nameOf(item),'item-name'),node('small',item.id===model.target?'✓':String(item.id)));body.append(row);}body.append(button('All selected segments',()=>{const body=openSheet('Selected segments');body.append(note('Color and effect controls target the segment shown in the inspector. These switches set WLED’s selected-segment group for presets and API commands.'));for(const item of model.state.seg){const c=checkbox(nameOf(item),item.sel);c.element.onchange=()=>change({seg:[{id:item.id,sel:c.element.checked}]});body.append(c.wrapper);}},'full-row'));};
+ui('target-button').onclick=()=>{const body=openSheet('Adjust',null,{anchor:ui('target-button'),kind:'target'});for(const item of model.state.seg){const row=button('',()=>{model.target=item.id;render();closeSheet();draw();},'menu-row');row.append(node('span',nameOf(item),'item-name'),node('small',item.id===model.target?'✓':String(item.id)));body.append(row);}body.append(button('All selected segments',()=>{const body=openSheet('Selected segments',()=>ui('target-button').onclick());body.append(note('Color and effect controls target the segment shown in the inspector. These switches set WLED’s selected-segment group for presets and API commands.'));for(const item of model.state.seg){const c=checkbox(nameOf(item),item.sel);c.element.onchange=()=>change({seg:[{id:item.id,sel:c.element.checked}]});body.append(c.wrapper);}},'full-row'));};
 ui('power').onclick=()=>change({on:!model.state.on});ui('brightness').oninput=()=>{setText('brightness-value',percent(ui('brightness').value));rangeProgress(ui('brightness'));};ui('brightness').onchange=()=>change({bri:Number(ui('brightness').value)});
 ui('color-slots').querySelectorAll('button').forEach(item=>item.onclick=()=>{model.color=Number(item.dataset.color);render();});
 function sendColor(hex,white) {const colors=structuredClone(segment().col||[[0,0,0,0],[0,0,0,0],[0,0,0,0]]);if(hex){if(!/^#[0-9a-f]{6}$/i.test(hex)){showError(new Error('Use a six-digit hex color'));render();return;}colors[model.color]=[1,3,5].map(index=>parseInt(hex.slice(index,index+2),16)).concat(colors[model.color]?.[3]||0);}if(white!==undefined)colors[model.color][3]=white;changeSegment({col:colors});}
 ui('color').onchange=()=>sendColor(ui('color').value);ui('hex').onchange=()=>sendColor(ui('hex').value);ui('white').oninput=()=>{setText('white-value',percent(ui('white').value));rangeProgress(ui('white'));};ui('white').onchange=()=>sendColor(null,Number(ui('white').value));ui('cct').oninput=()=>{setText('cct-value',percent(ui('cct').value));rangeProgress(ui('cct'));};ui('cct').onchange=()=>changeSegment({cct:Number(ui('cct').value)});ui('swap').onclick=()=>{const colors=structuredClone(segment().col);[colors[0],colors[1]]=[colors[1],colors[0]];changeSegment({col:colors});};
 ui('sync-button').onclick=()=>change({udpn:{send:!model.state.udpn?.send}});
 ui('follow-scene-button').onclick=()=>changeSegment({fx:model.state.canvas.sliceFx});
-ui('orientation-button').onclick=()=>{const body=openSheet('Scene orientation');[[0,false,false,false],[90,true,false,true],[180,true,true,false],[270,false,true,true]].forEach(([angle,rev,rY,tp])=>body.append(button(angle+'°',()=>{closeSheet();changeSegment({rev,rY,tp});},'menu-row')));};
-ui('transition-button').onclick=()=>{const body=openSheet('Transition');const value=input('number',(model.state.transition??0)/10,0,65);value.step=.1;body.append(label('Duration in seconds',value),button('Apply',()=>{if(!value.reportValidity())return;closeSheet();change({transition:Math.round(Number(value.value)*10)});},'primary'));};
-ui('realtime-button').onclick=()=>{const body=openSheet('Realtime override');body.append(note('Choose whether incoming DDP, E1.31, Art-Net or other realtime sources can take over the LEDs.'));['Use incoming live source','Override until the current stream ends','Override until reboot'].forEach((text,lor)=>body.append(button(text,()=>{closeSheet();change({lor});},'menu-row')));};
-ui('timer-button').onclick=()=>{const body=openSheet('Sleep timer'),s=model.state.nl||{};const minutes=input('number',s.dur||30,1,255),brightness=input('number',s.tbri||0,0,255),mode=select([[0,'Wait, then change'],[1,'Fade brightness'],[2,'Fade brightness and color'],[3,'Sunrise']],s.mode||0);body.append(label('Minutes',minutes),label('Target brightness (0–255)',brightness),label('Behavior',mode));const row=node('div',undefined,'row');row.append(button('Start timer',()=>{if(!minutes.reportValidity()||!brightness.reportValidity())return;closeSheet();change({nl:{on:true,dur:Number(minutes.value),tbri:Number(brightness.value),mode:Number(mode.value)}});},'primary'),button('Stop timer',()=>{closeSheet();change({nl:{on:false}});}));body.append(row);};
+ui('orientation-button').onclick=()=>{const body=openSheet('Scene orientation',advancedSheet);[[0,false,false,false],[90,true,false,true],[180,true,true,false],[270,false,true,true]].forEach(([angle,rev,rY,tp])=>body.append(button(angle+'°',()=>{closeSheet();changeSegment({rev,rY,tp});},'menu-row')));};
+ui('transition-button').onclick=()=>{const body=openSheet('Transition',advancedSheet);const value=input('number',(model.state.transition??0)/10,0,65);value.step=.1;body.append(label('Duration in seconds',value));sheetActions(button('Cancel',advancedSheet),button('Apply',()=>{if(!value.reportValidity())return;closeSheet();change({transition:Math.round(Number(value.value)*10)});},'primary'));};
+ui('realtime-button').onclick=()=>{const body=openSheet('Realtime override',advancedSheet);body.append(note('Choose whether incoming DDP, E1.31, Art-Net or other realtime sources can take over the LEDs.'));['Use incoming live source','Override until the current stream ends','Override until reboot'].forEach((text,lor)=>body.append(button(text,()=>{closeSheet();change({lor});},'menu-row')));};
+ui('timer-button').onclick=()=>{const body=openSheet('Sleep timer',advancedSheet),s=model.state.nl||{};const minutes=input('number',s.dur||30,1,255),brightness=input('number',s.tbri||0,0,255),mode=select([[0,'Wait, then change'],[1,'Fade brightness'],[2,'Fade brightness and color'],[3,'Sunrise']],s.mode||0);body.append(label('Minutes',minutes),label('Target brightness (0–255)',brightness),label('Behavior',mode));sheetActions(button('Start timer',()=>{if(!minutes.reportValidity()||!brightness.reportValidity())return;closeSheet();change({nl:{on:true,dur:Number(minutes.value),tbri:Number(brightness.value),mode:Number(mode.value)}});},'primary'),button('Stop timer',()=>{closeSheet();change({nl:{on:false}});}));};
 // Native segment fields retain their firmware meanings and capabilities.
-function segmentSheet(item=segment(),creating=false) {
-	const body=openSheet(creating?'New segment':'Segment controls'), fields={};
+function segmentSheet(item=segment(),creating=false,back=advancedSheet) {
+	const body=openSheet(creating?'New segment':'Segment controls',back), fields={};
 	const name=input('text',item.n||'');name.maxLength=32;body.append(label('Name',name));
 	const row=node('div',undefined,'row');for(const [key,title,min,max] of [['bri','Brightness',1,255],['grp','Grouping',1,255],['spc','Spacing',0,255],['of','Offset',0,65535],['set','Set',0,3]]){fields[key]=input('number',item[key]??(key==='bri'?255:key==='grp'?1:0),min,max);row.append(label(title,fields[key]));}body.append(row);
 	const protectedBounds=model.state.canvas?.enabled;const bounds=node('div',undefined,'row');for(const [key,title] of [['start','Start LED'],['stop','Stop LED'],...('stopY' in item?[['startY','Start Y'],['stopY','Stop Y']]:[])]){fields[key]=input('number',item[key]??0,0,65535);fields[key].disabled=!!protectedBounds;bounds.append(label(title,fields[key]));}body.append(bounds);if(protectedBounds)body.append(note('Canvas manages segment bounds. Edit physical paths in Layout.'));
 	const checks={};for(const [key,title] of [['on','Segment power'],['frz','Freeze'],['rev','Reverse X / strip'],['mi','Mirror X / strip'],...('stopY' in item?[['rY','Reverse Y'],['mY','Mirror Y'],['tp','Transpose / rotate scene']]:[])]){checks[key]=checkbox(title,item[key]);body.append(checks[key].wrapper);}
 	const map=select([[0,'Pixels'],[1,'Bar'],[2,'Arc'],[3,'Corner'],[4,'Pinwheel']],item.m12||0),sound=select([[0,'Beat sine'],[1,'We will rock you'],[2,'10 / 13'],[3,'14 / 3']],item.si||0),blend=select(['Top / default','Bottom / none','Add','Subtract','Difference','Average','Multiply','Divide','Lighten','Darken','Screen','Overlay','Hard light','Soft light','Dodge','Burn','Stencil'].map((name,id)=>[id,name]),item.bm||0);
 	body.append(label('1D → 2D mapping',map),label('Sound simulation (for audio effects)',sound),label('Blend mode',blend));
-	const actions=node('div',undefined,'row');actions.append(button('Apply',()=>{for(const control of body.querySelectorAll('input[type=number]'))if(!control.disabled&&!control.reportValidity())return;const values={id:item.id,n:name.value,m12:Number(map.value),si:Number(sound.value),bm:Number(blend.value)};for(const [key,control] of Object.entries(fields))if(!control.disabled)values[key]=Number(control.value);if(!protectedBounds && values.stop<=values.start){showError(new Error('Stop must be greater than start'));return;}for(const [key,check] of Object.entries(checks))values[key]=check.element.checked;closeSheet();change({seg:[values]});},'primary'));
-	if(!protectedBounds&&!creating){actions.append(button('New segment',()=>{const ids=new Set(model.state.seg.map(s=>s.id));let id=0;while(ids.has(id))id++;segmentSheet({...item,id,n:'',start:0,stop:model.info?.leds?.count||item.stop},true);}));if(model.state.seg.length>1)actions.append(button('Delete segment',()=>{const target=openSheet('Delete segment');target.append(note(`Remove ${nameOf(item)}?`),button('Delete',()=>{closeSheet();change({seg:[{id:item.id,stop:0}]});},'danger'));},'danger'));}body.append(actions);
+	const apply=button('Apply',()=>{for(const control of body.querySelectorAll('input[type=number]'))if(!control.disabled&&!control.reportValidity())return;const values={id:item.id,n:name.value,m12:Number(map.value),si:Number(sound.value),bm:Number(blend.value)};for(const [key,control] of Object.entries(fields))if(!control.disabled)values[key]=Number(control.value);if(!protectedBounds && values.stop<=values.start){showError(new Error('Stop must be greater than start'));return;}for(const [key,check] of Object.entries(checks))values[key]=check.element.checked;closeSheet();change({seg:[values]});},'primary');const actions=node('div',undefined,'row');
+	if(!protectedBounds&&!creating){actions.append(button('New segment',()=>{const ids=new Set(model.state.seg.map(s=>s.id));let id=0;while(ids.has(id))id++;segmentSheet({...item,id,n:'',start:0,stop:model.info?.leds?.count||item.stop},true,()=>segmentSheet(item,false,back));}));if(model.state.seg.length>1)actions.append(button('Delete segment',()=>{const restore=()=>segmentSheet(item,false,back),target=openSheet('Delete segment',restore);target.append(note(`Remove ${nameOf(item)}?`));sheetActions(button('Cancel',restore),button('Delete',()=>{closeSheet();change({seg:[{id:item.id,stop:0}]});},'danger'));},'danger'));}body.append(actions);sheetActions(button('Cancel',back),apply);
 }
 ui('segment-button').onclick=()=>segmentSheet();
 // Borrow the existing advanced controls and restore them before leaving this sheet.
@@ -297,16 +297,99 @@ function layoutSheet() {
 }
 ui('layout-button').onclick=layoutSheet;
 const settingsPages=[['Outputs & hardware','/settings/leds'],['Wi-Fi & network','/settings/wifi'],['Sync & streaming','/settings/sync'],['Time, schedules & macros','/settings/time'],['Matrix configuration','/settings/2D'],['User interface','/settings/ui'],['Usermods','/settings/um'],['Pins','/settings/pins'],['Security, backups & updates','/settings/sec'],['Firmware update','/update'],['Custom palettes','/cpal.htm'],['File manager','/edit']];
+// Scope the web appearance to embedded native pages; retain their controls, validation and handlers.
+const nativeControlStyles=`
+html[data-control-native]{color-scheme:dark!important;--c-bg:#16191d;--c-fg:#edf0f3;--c-1:#16191d;--c-f:#edf0f3;--c-2:#22272e;--c-3:#343b45;--c-4:#485260;--c-l:#75b4ff;--c-tb:#22272e;--c-tba:#343b45;--c-tbh:#2b323b}
+html[data-control-native],html[data-control-native] body{background:#16191d!important;color:#edf0f3!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+html[data-control-native]:not([data-control-native="classic"]) body{box-sizing:border-box;min-width:0!important;max-width:none!important;width:100%;margin:0!important;padding:24px!important;font-size:14px!important;line-height:1.7!important;text-align:left!important;overflow-wrap:anywhere}
+html[data-control-native]:not([data-control-native="classic"]) :is(input,select,textarea,button){box-sizing:border-box;max-width:100%;font-family:inherit!important;font-size:14px!important}
+html[data-control-native]:not([data-control-native="classic"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea){color:#edf0f3!important;background:#101317!important;border:1px solid #46515f!important;border-radius:6px!important;padding:7px 9px!important;min-height:36px}
+html[data-control-native]:not([data-control-native="classic"]) input:is([type="checkbox"],[type="radio"]){accent-color:#3689eb;transform:none!important;margin:0 7px 0 0!important;vertical-align:middle;width:17px;height:17px}
+html[data-control-native]:not([data-control-native="classic"]) input[type="range"]{accent-color:#3689eb}
+html[data-control-native]:not([data-control-native="classic"]) input[type="file"]{width:100%;padding:8px!important;white-space:normal}
+html[data-control-native]:not([data-control-native="classic"]) input[type="text"]{min-width:0!important}
+html[data-control-native]:not([data-control-native="classic"]) :is(button,.btn){min-height:36px;color:#edf0f3!important;background:#29323d!important;border:1px solid #485565!important;border-radius:6px!important;margin:6px 6px 6px 0!important;padding:7px 12px!important;line-height:1.4!important;cursor:pointer}
+html[data-control-native]:not([data-control-native="classic"]) :is(button,.btn):hover{background:#354253!important}
+html[data-control-native] :is(button,input,select,textarea,a,summary):focus-visible{outline:2px solid #84bdff!important;outline-offset:2px}
+html[data-control-native]:not([data-control-native="classic"]) :is(button,input,select,textarea):disabled{opacity:.55;cursor:default}
+html[data-control-native]:not([data-control-native="classic"]) :is(h1,h2,h3){color:#edf0f3!important;font-weight:600;line-height:1.35;margin:24px 0 12px!important}
+html[data-control-native]:not([data-control-native="classic"]) h1{font-size:24px!important}
+html[data-control-native]:not([data-control-native="classic"]) h2{font-size:20px!important}
+html[data-control-native]:not([data-control-native="classic"]) h3{font-size:16px!important}
+html[data-control-native]:not([data-control-native="classic"]) a{color:#84bdff!important}
+html[data-control-native]:not([data-control-native="classic"]) :is(p,small,.d){overflow-wrap:anywhere}
+html[data-control-native]:not([data-control-native="classic"]) hr{border:0;border-top:1px solid #353e49;margin:20px 0}
+html[data-control-native]:not([data-control-native="classic"]) .sec{box-sizing:border-box;width:100%;max-width:none!important;border-radius:0!important;background:transparent!important;padding:16px 0!important;margin:0!important;border-bottom:1px solid #353e49}
+html[data-control-native]:not([data-control-native="classic"]) .toprow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;position:sticky;top:-24px;z-index:10;background:#16191d!important;padding:10px 0;border-bottom:1px solid #353e49;margin-bottom:20px}
+html[data-control-native]:not([data-control-native="classic"]) .toprow hr{display:none}
+html[data-control-native]:not([data-control-native="classic"]) .helpB{display:block!important;position:static!important;width:auto!important;margin-right:auto}
+html[data-control-native]:not([data-control-native="classic"]) .native-table-host{display:block!important;max-width:100%;width:100%}
+html[data-control-native]:not([data-control-native="classic"]) .native-table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:3px}
+html[data-control-native]:not([data-control-native="classic"]) table{border-collapse:collapse}
+html[data-control-native]:not([data-control-native="classic"]) :is(th,td){padding:6px 8px;text-align:left}
+html[data-control-native]:is([data-control-native="form"],[data-control-native="forge"]) canvas{max-width:100%;height:auto}
+html[data-control-native="classic"] body{padding:0!important;margin:0!important}
+html[data-control-native="classic"] #versionUpgradeOverlay>div{box-sizing:border-box;max-width:calc(100% - 24px)!important;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:12px!important;padding:20px!important}
+html[data-control-native="palette"] .ctr{box-sizing:border-box;max-width:960px;width:100%;padding:0!important;margin:0 auto!important}
+html[data-control-native="palette"] :is(#editor,.tbl){background:#16191d!important}
+html[data-control-native="palette"] #editor{padding:12px 0!important}
+html[data-control-native="palette"] .bar{justify-content:flex-start!important}
+html[data-control-native="palette"] details.cat{background:#20262e!important;border-color:#3b4653!important;border-radius:6px!important}
+html[data-control-native="forge"] :is(.title,.title .sh){font-size:24px!important;white-space:nowrap}
+html[data-control-native="forge"] .tb{display:flex;flex-wrap:wrap;gap:6px}
+html[data-control-native="forge"] .tb button{flex:1 1 100px;min-width:100px;white-space:normal;overflow-wrap:normal;word-break:normal}
+html[data-control-native="forge"] .tb button.active{background:#096cda!important;border-color:#68adff!important;color:#fff!important}
+html[data-control-native="forge"] #txt{max-width:100%;min-width:0!important;margin-left:0!important}
+html[data-control-native][data-control-native="editor"] body{padding:0!important;height:100vh;height:100dvh;min-height:0!important;overflow:hidden}
+html[data-control-native="editor"] #top{flex-wrap:wrap;background:#20262e!important;border-bottom:1px solid #3b4653;padding:12px!important;gap:8px;font-size:14px!important}
+html[data-control-native="editor"] #top .left{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex:1 1 420px;min-width:0}
+html[data-control-native="editor"] #top .center{flex:1 1 100%;order:-1;text-align:left;font-size:17px}
+html[data-control-native="editor"] #top .right{margin-left:0}
+html[data-control-native="editor"] #top input[type="text"]{flex:1 1 140px;min-width:0!important;width:160px}
+html[data-control-native="editor"] body>div[style*="position:relative"]{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:0}
+html[data-control-native="editor"] #tree{box-sizing:border-box;position:relative!important;inset:auto!important;width:auto!important;min-height:0;grid-area:1/1;background:#20262e!important;border-right:1px solid #3b4653;padding:12px 12px 60px!important;overflow:auto}
+html[data-control-native="editor"] :is(#editor,#preview){position:relative!important;inset:auto!important;grid-area:1/2;min-width:0;min-height:0;background:#101317!important;overflow:auto}
+html[data-control-native="editor"] #editor>textarea{width:100%;min-height:0;border:0!important;border-radius:0!important;font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important;font-size:13px!important;resize:none}
+html[data-control-native="editor"] #ace-editor{min-height:0}
+html[data-control-native="editor"] .ace_editor{background:#101317!important;color:#edf0f3!important}
+html[data-control-native="editor"] .ace_gutter{background:#20262e!important;color:#aebbc9!important}
+html[data-control-native="editor"] .ace_gutter-active-line{background:#2b3440!important}
+@media(max-width:600px){
+	html[data-control-native]:not([data-control-native="classic"]):not([data-control-native="editor"]) body{padding:16px!important}
+	html[data-control-native]:not([data-control-native="classic"]) .toprow{top:-16px}
+	html[data-control-native]:not([data-control-native="classic"]) :is(th,td){padding:4px}
+	html[data-control-native]:not([data-control-native="classic"]) select{max-width:100%!important}
+	html[data-control-native="editor"] body>div[style*="position:relative"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(100px,28%) minmax(0,1fr)}
+	html[data-control-native="editor"] #tree{grid-area:1/1;border-right:0;border-bottom:1px solid #3b4653;padding-bottom:12px!important}
+	html[data-control-native="editor"] :is(#editor,#preview){grid-area:2/1}
+}
+`;
 // Same-origin native forms preserve every firmware option, PIN challenge and upload handler.
 function nativeSheet(title,path) {
+	// The stock palette editor reads the main UI's palette cache instead of fetching gradient stops.
+	if(path==='/cpal.htm')try{localStorage.setItem('wledPalx',JSON.stringify({p:model.palx}));}catch(error){/* Storage may be unavailable; the editor's other native controls still load. */}
 	const body=openSheet(title,settingsSheet);body.classList.add('frame-body');const frame=node('iframe');frame.title=title;frame.src=getURL(path);body.append(frame);
 	frame.onload=()=>{if(!frame.isConnected||!ui('sheet').open)return;try {const doc=frame.contentDocument;if(!doc)return;
-		const style=doc.createElement('style');style.textContent=':root{color-scheme:dark!important;--c-bg:#202127;--c-fg:#f2f2f5;--c-1:#353741;--c-2:#494c58;--c-3:#78acff}html,body{background:#202127!important;color:#e5e6eb!important;font-family:-apple-system,BlinkMacSystemFont,sans-serif!important}body{padding:16px!important;margin:0!important}input,select,textarea,button{color:#e5e6eb!important;background:#16171c!important;border-radius:8px!important;border-color:#454751!important}h2{font-size:19px!important}.helpB{display:none}';doc.head.append(style);
+		// Native buttons can navigate this same frame to another page or a protected PIN form.
+		const nativePath=doc.location.pathname,isClassic=nativePath==='/'&&new URL(doc.URL).searchParams.get('native')==='1';
+		if((nativePath==='/'&&!isClassic)||nativePath==='/settings'){settingsSheet();return;}
+		const pinRequired=doc.title==='PIN required',nativeTitle=pinRequired?'Unlock settings':isClassic?'WLED controls':settingsPages.find(([,page])=>page===nativePath)?.[0]||({'/pixelforge.htm':'PixelForge','/pixart.htm':'Pixel art','/pxmagic.htm':'Pixel Magic'})[nativePath]||title;ui('sheet-title').textContent=nativeTitle;frame.title=nativeTitle;
+		doc.documentElement.dataset.controlNative=pinRequired?'form':nativePath==='/edit'?'editor':nativePath==='/cpal.htm'?'palette':nativePath==='/pixelforge.htm'?'forge':isClassic?'classic':'form';
+		const style=doc.createElement('style');style.textContent=nativeControlStyles;doc.head.append(style);
+		// Keyboard events stay inside an iframe; forward unhandled Escape to the enclosing dialog.
+		const keyDocuments=new WeakSet(),forwardEscape=nativeDoc=>{if(!nativeDoc||keyDocuments.has(nativeDoc))return;keyDocuments.add(nativeDoc);
+			nativeDoc.defaultView.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!nativeDoc.querySelector('dialog[open]')){event.preventDefault();closeSheet();}});
+			const bindFrame=child=>{try{forwardEscape(child.contentDocument);}catch(error){/* Cross-origin content keeps its own keyboard behavior. */}};
+			nativeDoc.addEventListener('load',event=>{if(event.target.tagName==='IFRAME')bindFrame(event.target);},true);nativeDoc.querySelectorAll('iframe').forEach(bindFrame);
+		};forwardEscape(doc);
+		// Keep wide native tables scrollable without changing row structure or event handlers.
+		for(const table of doc.querySelectorAll('table')){if(table.parentElement.closest('table'))continue;const host=table.parentElement;if(frame.contentWindow.getComputedStyle(host).display==='inline-block')host.classList.add('native-table-host');const scroll=doc.createElement('div');scroll.className='native-table-scroll';host.insertBefore(scroll,table);scroll.append(table);}
 		// Native Back and post-save redirects remain confined to the sheet.
 		frame.contentWindow.B=settingsSheet;
 		// Stock controls omit HTTP ports in their default socket URL; keep local proxies connected.
-		const view=frame.contentWindow;if(path==='/?native=1'&&doc.location.port&&!view.loc){view.loc=true;view.locproto=doc.location.protocol;view.locip=doc.location.host;if(view.ws&&new URL(view.ws.url).host!==doc.location.host)view.ws.close();}
-		if((doc.location.pathname==='/'&&path!=='/?native=1')||doc.location.pathname==='/settings'){settingsSheet();return;}
+		const view=frame.contentWindow;if(isClassic&&doc.location.port&&!view.loc){view.loc=true;view.locproto=doc.location.protocol;view.locip=doc.location.host;if(view.ws&&new URL(view.ws.url).host!==doc.location.host)view.ws.close();}
+		// Native gradient markers measure their container before these embedded styles are applied.
+		if(nativePath==='/cpal.htm'&&doc.querySelector('#grad .mk'))view.dispatchEvent(new view.Event('resize'));
 	}catch(error){showError(new Error('Settings could not be styled; native controls remain available'));}};
 }
 // Group native destinations into bounded settings lists with original category icons.
