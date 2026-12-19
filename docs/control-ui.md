@@ -1,10 +1,28 @@
 # Canvas control interface
 
 `/control` is a device-hosted, dependency-free dark website. It fills the viewport
-with a responsive page header and preview/control columns, bounded to a
-1440-pixel content width. The document stays fixed while controls and dialogs
-scroll within their own regions. The existing `/` and `/canvas` interfaces remain
-available.
+with a lighting desk up to 1800 pixels wide. The library sits beside the
+preview on desktop. On phones, Tune, Color, Effects and Palettes share the
+lower panel. Expand that panel to give it the full workspace. The existing
+`/` and `/canvas` interfaces remain available.
+
+## Using the desk
+
+- Room is an illustration for the four named Office paths (Light Bar, Desk,
+  Left Monitor and Right Monitor). It estimates spill from the sampled colors.
+  Unknown configurations open on Matrix. Use Matrix for raw frame placement
+  and Strips for sampled paths. Opening Layout leaves the illustration.
+- Tap a fixture or use the target menu to choose a strip. A dark fixture can
+  mean the scene has no samples for an independent effect.
+- Drag a dial up or right to increase it. Hold Shift for fine adjustments,
+  tap the scale to set a value or use arrow keys. A drag sends one command
+  on release. These controls use the selected effect’s parameter names.
+- Press / to search. Use arrows to move through the library. Starred items
+  are browser preferences and Recent lasts for the session.
+- Undo and redo track up to 30 confirmed lighting edits. Before replay the
+  browser checks the latest controller state. A conflicting change clears
+  history. The check and write are separate requests. Preset management,
+  raw JSON and layout changes stay outside this history.
 
 ## Controls and data
 
@@ -34,13 +52,12 @@ are identified explicitly because the matrix frame cannot report their separate
 physical output. The viewer does not synthesize those pixels.
 
 Palette thumbnails use `/json/palx` stop positions, including custom palettes
-and current color-derived palettes. Twenty-five effect thumbnails are embedded
-reference stills from the pinned MIT-licensed WLED-Utils data used in the design
-review. Other effects use a neutral icon. Reference thumbnails do not claim to
-show the current palette, speed or effect frame; all controller effects remain
-selectable, and the live scene shows controller frames.
+and current color-derived palettes. The library combines original effect artwork,
+embedded stills from pinned MIT-licensed WLED-Utils data, and a neutral
+icon when no artwork exists. These are browsing aids. They do not represent
+the current speed, palette or device output.
 
-## Design and interaction refinement
+## Earlier design and interaction refinement
 
 The October 10 refinement uses one content surface, a restrained system-font
 hierarchy and brighter temporary surfaces. Room-wide power and brightness stay

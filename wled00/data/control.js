@@ -2,10 +2,10 @@
 // A device-hosted UI over json.cpp, spatial_canvas.cpp and ws.cpp. No synthetic live pixels.
 'use strict';
 const ui = id => document.getElementById(id);
-const model = {state:null,info:null,effects:[],fxdata:[],palettes:[],palx:{},presets:{},target:null,color:0,online:false,pending:0,view:'scene',paths:true,draft:null,editing:false,frame:null,lastFrame:0};
+const model = {state:null,info:null,effects:[],fxdata:[],palettes:[],palx:{},presets:{},target:null,color:0,online:false,pending:0,view:null,paths:true,draft:null,editing:false,frame:null,lastFrame:0};
 const stripColors = ['#e9b28e','#83bca7','#87acdf','#bb9cdc'];
 const frameCanvas=document.createElement('canvas'),frameContext=frameCanvas.getContext('2d');
-let commandQueue = Promise.resolve(), reconnectTimer, refreshTimer, socket, drag, initializing=false, sheetCleanup, sheetOpener, sheetVersion=0, presetReadVersion=0, presetBookmark=null, settingsBookmark=null;
+let drag, sheetCleanup, sheetOpener, sheetVersion=0, presetReadVersion=0, presetBookmark=null, settingsBookmark=null;
 const wait = milliseconds => new Promise(resolve=>setTimeout(resolve,milliseconds));
 const clamp = (value,min=0,max=255) => Math.max(min,Math.min(max,Number(value)));
 const percent = value => `${Math.round(value/255*100)}%`;
@@ -28,12 +28,6 @@ function checkbox(text,checked) {const element=input('checkbox');element.checked
 function showError(error,insideSheet=true) {setText('command-status',error.message||String(error));ui('command-status').dataset.state='error';if(insideSheet&&ui('sheet').open){ui('sheet-body').querySelector('.error')?.remove();const message=node('p',error.message||String(error),'error');message.setAttribute('role','alert');ui('sheet-body').prepend(message);}}
 // Keep native range semantics while exposing the filled track to the visual layer.
 function rangeProgress(control) {const min=Number(control.min)||0,max=Number(control.max)||100;control.style.setProperty('--progress',`${(Number(control.value)-min)/Math.max(1,max-min)*100}%`);if(['brightness','white','cct'].includes(control.id)){control.setAttribute('aria-valuetext',percent(control.value));control.title=percent(control.value)+' · '+control.value+'/255';}}
-// Bound every request; an interrupted connection never becomes a successful local edit.
-async function api(path,body) {
-	const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),8000);
-	try {const response=await fetch(getURL(path),{signal:controller.signal,cache:'no-store',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});if(!response.ok)throw new Error(`Controller returned ${response.status}`);return await response.json();}
-	finally {clearTimeout(timeout);}
-}
 function connection(online) {
 	model.online=online;
 	editHistory.update();
@@ -52,36 +46,31 @@ function receive(value) {
 	model.state=state;if(!state.seg.some(item=>item.id===model.target))model.target=state.canvas?.enabled?state.canvas.scene:state.mainseg??state.seg[0].id;
 	if(!model.pending)render();draw();
 }
-// Compare the fields this UI writes, rather than treating HTTP success as state confirmation.
-function applied(next,requested) {
-	const equal=(actual,expected)=>Array.isArray(expected)?Array.isArray(actual)&&expected.every((v,i)=>equal(actual[i],v)):expected&&typeof expected==='object'?Object.entries(expected).every(([key,v])=>equal(actual?.[key],v)):actual===expected;
-	for(const key of ['on','bri','transition','mainseg','lor','nl','udpn'])if(key in requested&&!equal(next[key],requested[key]))return false;
-	if(requested.seg)for(const item of Array.isArray(requested.seg)?requested.seg:[requested.seg]){const actual=next.seg.find(seg=>seg.id===item.id);if(item.stop===0){if(actual)return false;continue;}if(!actual)return false;for(const [key,value] of Object.entries(item)){if(key==='fxdef'||key==='id')continue;if(key==='n'&&value===''&&!actual.n)continue;if(key==='col'){if(!value.every((channels,index)=>channels.every((v,channel)=>(actual.col?.[index]?.[channel]??0)===v)))return false;continue;}if(!equal(actual[key],value))return false;}}
-	return true;
-}
-// Serialize mutations and read back queued canvas/preset changes before acknowledging them.
-function send(body,description=model.info?.simulated?'Updated in simulator':'Saved on controller',verify,verifyFields=true,replay=null) {
-	const requested=structuredClone(body),origin=document.activeElement,viewVersion=sheetVersion;model.pending++;connection(model.online);setText('command-status','Applying…');ui('command-status').dataset.state='busy';
-	const operation=commandQueue.then(async()=>{
-		if(!model.online)throw new Error('Controller is offline');
-		const edit=verifyFields&&editHistory.capture(requested);
-		if(replay)await editHistory.check(replay);
-		await api('/json/state',{...requested,v:true});
-		for(let attempt=0;attempt<24;attempt++) {
-			if(attempt)await wait(150);
-			const next=await api('/json/state');
-			if(requested.canvas&&next.canvas?.error)throw new Error(['','Invalid layout','Not enough memory','Output layout unavailable','Controller busy'][next.canvas.error]||'Layout rejected');
-			if(next.canvas?.pending)continue;
-			if(requested.ps!==undefined && requested.ps>0 && next.ps!==requested.ps && next.pl!==requested.ps)continue;
-			if(verifyFields&&!requested.psave&&!requested.pdel&&!requested.ps&&!applied(next,requested))continue;
-			if(verify&&!verify(next))continue;
-			editHistory.commit(edit,next,replay);
-			receive(next);setText('command-status',description);ui('command-status').dataset.state='ready';return next;
+// Keep focus and command feedback with the initiating view while the transport
+// serializes writes and checks each result against the controller.
+async function send(body,description=model.info?.simulated?'Updated in simulator':'Saved on controller',verify,verifyFields=true,replay=null) {
+	const requested=structuredClone(body),origin=document.activeElement,viewVersion=sheetVersion;
+	model.pending++;
+	connection(model.online);
+	setText('command-status','Applying…');
+	ui('command-status').dataset.state='busy';
+	try {
+		const next=await transport.write(requested,verifyFields,verify,replay);
+		setText('command-status',description);
+		ui('command-status').dataset.state='ready';
+		return next;
+	} catch(error){
+		showError(error,sheetVersion===viewVersion);
+		throw error;
+	} finally {
+		model.pending--;
+		if(!model.pending){
+			render();
+			if(!ui('sheet').open&&document.activeElement===document.body&&origin?.isConnected&&!origin.matches(':disabled')){
+				origin.focus({preventScroll:true});
+			}
 		}
-		throw new Error('Controller did not confirm the change');
-	});
-	commandQueue=operation.catch(()=>{});
-	return operation.catch(error=>{showError(error,sheetVersion===viewVersion);throw error;}).finally(()=>{model.pending--;if(!model.pending){render();if(!ui('sheet').open&&document.activeElement===document.body&&origin?.isConnected&&!origin.matches(':disabled'))origin.focus({preventScroll:true});}});
+	}
 }
 function change(body,description,verify) {send(body,description,verify).catch(()=>{});}
 function changeSegment(values,description) {const id=segment()?.id;if(id!==undefined)change({seg:[{id,...values}]},description);}
@@ -95,7 +84,7 @@ function openSheet(title,back,options={}) {
 }
 // Actions remain reachable while only the form content scrolls.
 function sheetActions(...actions) {const footer=node('div',undefined,'sheet-actions');footer.append(...actions);ui('sheet').append(footer);return footer;}
-function resumePreview(){if(socket?.readyState===WebSocket.OPEN)socket.send('{"lv":true}');}
+function resumePreview(){transport.resumePreview();}
 function refreshPalettes(){if(model.online)loadPalettes().then(()=>render()).catch(()=>{});}
 function closeSheet() {if(!ui('sheet').open)return;ui('sheet').close();clearSheet();if(sheetOpener?.isConnected&&!sheetOpener.disabled)sheetOpener.focus();}
 ui('sheet-close').onclick=closeSheet;
@@ -108,15 +97,31 @@ function paletteGradient(id) {
 	const colors=stops.map((stop,index)=>{if(Array.isArray(stop))return `rgb(${stop.slice(1,4).map(v=>clamp(v)).join(',')}) ${clamp(stop[0])/255*100}%`;const color=/^c[123]$/.test(stop)?seg?.col?.[Number(stop[1])-1]||[0,0,0]:null;return `rgb(${(color||[120,120,120]).slice(0,3).join(',')}) ${index/stops.length*100}%`;});
 	return `linear-gradient(to right,${colors.join(',')})`;
 }
-function effectThumb(id) {
-	const thumb=node('span',undefined,'thumbnail');if(id===0){thumb.style.background=colorHex(segment()?.col?.[0]||[0,0,0]);return thumb;}
-	const reference=window.wledEffectReferences?.[id];if(reference){const image=node('img');image.src=reference;image.alt='Reference frame';thumb.append(image);}else{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');svg.setAttribute('class','icon');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#icon-light');svg.append(use);thumb.append(svg);}return thumb;
+function effectThumb(id,lazy=false) {
+	const thumb=node('span',undefined,'thumbnail');
+	if(id===0){
+		thumb.style.background=colorHex(segment()?.col?.[0]||[0,0,0]);
+		return thumb;
+	}
+	const cover=effectCover(model.effects[id]);
+	if(cover)thumb.classList.add('cover');
+	const reference=cover||window.wledEffectReferences?.[id];
+	if(reference){
+		const image=node('img');
+		if(lazy)image.loading='lazy';
+		image.alt='';
+		image.width=180;
+		image.height=72;
+		image.src=reference;
+		thumb.append(image);
+	}else thumb.append(icon('light'));
+	return thumb;
 }
 function paletteThumb(id) {const thumb=node('span',undefined,'thumbnail');thumb.style.background=paletteGradient(id)||'#33353d';return thumb;}
 function render() {
 	if(!model.state)return;const s=model.state,seg=segment();
 	ui('lighting').disabled=!model.online||!!model.pending;ui('power').disabled=!model.online||!!model.pending;
-	setText('device-name',model.info?.name||'WLED');setText('target-name',nameOf(seg));ui('target-button').title=nameOf(seg);setPressed('power',s.on);if(ui('power-label'))setText('power-label',s.on?'On':'Off');
+	setText('device-name',model.info?.name||'WLED');setText('target-name',nameOf(seg));ui('target-button').setAttribute('aria-label','Select scene or strip. Current target: '+nameOf(seg));setPressed('power',s.on);if(ui('power-label'))setText('power-label',s.on?'On':'Off');
 	const value=(id,next)=>{if(document.activeElement!==ui(id))ui(id).value=next;};
 	value('brightness',s.bri||1);setText('brightness-value',percent(ui('brightness').value));
 	const channels=seg.col?.[model.color]||[0,0,0,0];value('color',colorHex(channels));value('hex',colorHex(channels).toUpperCase());
@@ -130,7 +135,7 @@ function render() {
 	ui('follow-scene-button').hidden=!s.canvas?.enabled||seg.id===s.canvas.scene||seg.fx===s.canvas.sliceFx;
 	ui('orientation-button').hidden=!(seg.stopY-seg.startY>1);setText('orientation-name',seg.tp?(seg.rev&&!seg.rY?'90°':!seg.rev&&seg.rY?'270°':'Custom'):seg.rev&&seg.rY?'180°':!seg.rev&&!seg.rY?'0°':'Custom');
 	setText('timer-name',s.nl?.on?`${Math.ceil((s.nl.rem>=0?s.nl.rem:s.nl.dur*60)/60)} min`:'Off');setPressed('sync-button',s.udpn?.send);setText('sync-name',s.udpn?.send?'On':'Off');setText('transition-name',`${(s.transition??0)/10}s`);setText('realtime-name',['Live source','Override once','Override until reboot'][s.lor||0]);
-	ui('layout-button').hidden=!s.canvas;ui('paths-button').hidden=!s.canvas?.enabled;setPressed('paths-button',model.paths);
+	ui('layout-button').hidden=!s.canvas;syncView();setPressed('paths-button',model.paths);
 	const strips=s.canvas?.strips||s.seg.map(item=>({name:nameOf(item),segment:item.id,len:item.len||item.stop-item.start}));
 	renderStrips(strips);
 	studio.sync();
@@ -164,15 +169,29 @@ function renderStrips(strips) {
 		if(dock.children[index]!==item)dock.insertBefore(item,dock.children[index]);
 	});
 }
-function renderParameters(seg) {
-	const descriptions=(model.fxdata[seg.fx]||'').split(';')[0].split(',');const defaults=['Speed','Intensity','Custom 1','Custom 2','Custom 3','Option 1','Option 2','Option 3'];
-	const signature=seg.id+':'+seg.fx;
-	if(ui('parameters').dataset.signature===signature){for(const key of ['sx','ix','c1','c2','c3','o1','o2','o3']){const control=ui('parameter-'+key);if(!control||document.activeElement===control)continue;if(control.type==='checkbox')control.checked=!!seg[key];else{control.value=seg[key]??128;control.previousElementSibling.textContent=control.value;rangeProgress(control);}}return;}
-	ui('parameters').dataset.signature=signature;
-	ui('parameters').replaceChildren();
-	['sx','ix','c1','c2','c3','o1','o2','o3'].forEach((key,index)=>{const text=descriptions[index];if(!text)return;const name=text==='!'?defaults[index]:text;
-		if(index<5){const control=input('range',seg[key]??128,0,key==='c3'?31:255);control.id='parameter-'+key;control.setAttribute('aria-label',name);const wrapper=label(name,control);wrapper.className='range-label';const output=node('output',String(control.value));wrapper.insertBefore(output,control);control.oninput=()=>{output.textContent=control.value;rangeProgress(control);};control.onchange=()=>changeSegment({[key]:Number(control.value)});ui('parameters').append(wrapper);}
-		else{const {element,wrapper}=checkbox(name,seg[key]);element.id='parameter-'+key;element.onchange=()=>changeSegment({[key]:element.checked});ui('parameters').append(wrapper);}
+function renderParameters(seg){
+	const bank=ui('parameters'),signature=seg.id+':'+seg.fx;
+	if(bank.dataset.signature===signature){
+		for(const control of bank.querySelectorAll('input')){
+			if(document.activeElement===control)continue;
+			const value=seg[control.name];
+			if(control.type==='checkbox')control.checked=!!value;
+			else{control.value=value??128;control.updateReading();}
+		}
+		return;
+	}
+	bank.dataset.signature=signature;
+	bank.replaceChildren();
+	const labels=(model.fxdata[seg.fx]||'').split(';')[0].split(',');
+	const defaults=['Speed','Intensity','Custom 1','Custom 2','Custom 3','Option 1','Option 2','Option 3'];
+	['sx','ix','c1','c2','c3','o1','o2','o3'].forEach((key,i)=>{
+		if(!labels[i])return;
+		const name=labels[i]==='!'?defaults[i]:labels[i];
+		const {element,wrapper}=i<5?createDial(name,seg[key]??128,key==='c3'?31:255):checkbox(name,seg[key]);
+		element.name=key;
+		element.id='parameter-'+key;
+		element.onchange=()=>changeSegment({[key]:i<5?element.valueAsNumber:element.checked});
+		bank.append(wrapper);
 	});
 }
 ui('target-button').onclick=()=>{const body=openSheet('Adjust',null,{anchor:ui('target-button'),kind:'target'});for(const item of model.state.seg){const row=button('',()=>{model.target=item.id;render();closeSheet();draw();},'menu-row');row.append(node('span',nameOf(item),'item-name'),node('small',item.id===model.target?'✓':String(item.id)));body.append(row);}body.append(button('All selected segments',()=>{const body=openSheet('Selected segments',()=>ui('target-button').onclick());body.append(note('Color and effect controls target the segment shown in the inspector. These switches set WLED’s selected-segment group for presets and API commands.'));for(const item of model.state.seg){const c=checkbox(nameOf(item),item.sel);c.element.onchange=()=>change({seg:[{id:item.id,sel:c.element.checked}]});body.append(c.wrapper);}},'full-row'));};
@@ -286,7 +305,7 @@ function playlistEditor(body,stored,id) {
 }
 // Explicit edit mode separates light selection from geometry changes. Only a genuine edit creates a draft.
 function updateLayoutControls() {
-	const stage=ui('scene').closest('.stage');stage.dataset.editing=String(model.editing);
+	const stage=ui('scene').closest('.stage');stage.dataset.editing=String(model.editing);syncView();
 	let bar=ui('layout-editbar');if(!model.editing){bar?.remove();return;}
 	if(!bar){bar=node('div',undefined,'layout-editbar');bar.id='layout-editbar';const summary=node('span',undefined,'layout-summary'),edit=button('Edit path',layoutSheet),discard=button('Discard',discardLayout),save=button('Save',saveLayout,'primary');save.dataset.action='save';discard.dataset.action='discard';bar.append(summary,edit,discard,save);stage.querySelector('.stage-toolbar').after(bar);}
 	bar.querySelector('.layout-summary').textContent=model.draft?'Unsaved layout':'Edit layout';ui('sheet').querySelectorAll('.sheet-actions [data-action=save]').forEach(item=>item.disabled=!model.draft||!model.online||!!model.pending);connection(model.online);
@@ -454,10 +473,33 @@ function drawStripSamples(layout,visible,boost) {
 		}
 	}
 }
+const room=createRoom();
+function syncView(){
+	const available=!!officeRig(model.state?.canvas);
+	ui('room-tab').hidden=!available||model.editing;
+	if(!model.view)model.view=available?'room':'scene';
+	if(model.view==='room'&&(!available||model.editing))model.view='scene';
+	for(const view of ['scene','strips','room'])setPressed(view+'-tab',view===model.view);
+	ui('paths-button').hidden=model.view==='room'||!model.state?.canvas?.enabled;
+	ui('scene').closest('.stage').dataset.view=model.view;
+}
 function draw() {
 	const canvas=ui('scene'),pixelRatio=Math.min(2,window.devicePixelRatio||1),width=Math.max(1,Math.round(canvas.clientWidth*pixelRatio)),height=Math.max(1,Math.round(canvas.clientHeight*pixelRatio));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}const ctx=canvas.getContext('2d'),bounds=sceneGeometry(),w=bounds.width,h=bounds.height;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(bounds.x,bounds.y);const s=model.state,layout=model.draft||s?.canvas;const realtime=!!s?.canvas?.realtime||!!model.info?.live;
 	const frameFresh=model.frame&&Date.now()-model.lastFrame<4000,visible=frameFresh&&!realtime&&model.online,boost=ui('boost').checked?Math.min(32,255/Math.max(1,s?.bri||255)):1;
 	drawStripSamples(layout,visible,boost);
+	const rig=model.view==='room'&&officeRig(layout);
+	if(rig){
+		ctx.restore();
+		room.render(canvas,rig,visible,boost);
+		const own=rig.some(path=>s.seg.find(seg=>seg.id===path.segment)?.fx!==layout.sliceFx);
+		const status=!model.online?'Disconnected':realtime?'Realtime stream':!frameFresh?'Waiting for frames':own?'Independent strips omitted':'';
+		const caption='Room illustration'+(status?' · '+status:'');
+		if(ui('frame-status').textContent!==caption){
+			ui('frame-status').dataset.warning=String(!!status);
+			setText('frame-status',caption);
+		}
+		return;
+	}
 	if(model.view==='scene'&&visible){const frame=model.frame;frameCanvas.width=frame.width;frameCanvas.height=frame.height;const image=frameContext.createImageData(frame.width,frame.height);for(let pixel=0;pixel<frame.width*frame.height;pixel++){for(let channel=0;channel<3;channel++)image.data[pixel*4+channel]=Math.min(255,frame.data[pixel*3+channel]*boost);image.data[pixel*4+3]=255;}frameContext.putImageData(image,0,0);ctx.save();roundedPath(ctx,0,0,w,h,16*canvas.width/Math.max(1,canvas.clientWidth));ctx.clip();ctx.imageSmoothingEnabled=true;ctx.drawImage(frameCanvas,0,0,w,h);ctx.restore();}
 	if(model.view==='strips'&&!layout?.enabled&&visible){const count=model.info?.leds?.count||model.frame.width*model.frame.height;const rowHeight=h/Math.max(1,s.seg.length);s.seg.forEach((item,index)=>{ctx.fillStyle='#bec2d0';ctx.font='18px -apple-system,sans-serif';ctx.fillText(nameOf(item),20,index*rowHeight+28,w-40);const len=Math.min(512,Math.max(1,item.stop-item.start));for(let pixel=0;pixel<len;pixel++){const offset=item.start+pixel/len*(item.stop-item.start),frameIndex=Math.min(model.frame.width*model.frame.height-1,Math.floor(offset/count*model.frame.width*model.frame.height)),x=frameIndex%model.frame.width,y=Math.floor(frameIndex/model.frame.width);ctx.fillStyle=`rgb(${frameColor(x/Math.max(1,model.frame.width-1),y/Math.max(1,model.frame.height-1),boost).join(',')})`;ctx.fillRect(20+pixel/len*(w-40),index*rowHeight+43,(w-40)/len+1,Math.max(8,Math.min(32,rowHeight-55)));}});}
 	// Path strokes, labels and handles use screen-space sizes rather than shrinking on a phone.
@@ -484,26 +526,67 @@ function draw() {
 	setText('frame-status',!model.online?'Controller disconnected':realtime?'Realtime stream · scene preview paused':!frameFresh?'Waiting for live controller frames':model.draft?'Unsaved layout':model.info?.simulated?'Simulation · approximate effects':model.view==='strips'&&layout?.enabled?'Scene samples · excludes independent effects':'Live controller frames');
 }
 ui('paths-button').onclick=()=>{model.paths=!model.paths;setPressed('paths-button',model.paths);draw();};ui('boost').onchange=draw;
-for(const view of ['scene','strips'])ui(view+'-tab').onclick=()=>{model.view=view;setPressed('scene-tab',view==='scene');setPressed('strips-tab',view==='strips');draw();};
+for(const view of ['scene','strips','room'])ui(view+'-tab').onclick=()=>{
+	model.view=view;syncView();draw();
+};
 function point(event){const canvas=ui('scene'),rect=canvas.getBoundingClientRect(),bounds=sceneGeometry();return [((event.clientX-rect.left)/rect.width*canvas.width-bounds.x)/bounds.width,((event.clientY-rect.top)/rect.height*canvas.height-bounds.y)/bounds.height];}
 // Hit testing follows the displayed scene aspect ratio, including its protected inset.
 function distance(p,a,b){const bounds=sceneGeometry(),ratio=(bounds.height/bounds.scaleY)/(bounds.width/bounds.scaleX),dx=b[0]-a[0],dy=(b[1]-a[1])*ratio,px=p[0]-a[0],py=(p[1]-a[1])*ratio,t=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-t*dx,py-t*dy);}
-ui('scene').onpointerdown=event=>{if(!model.online||!model.state?.canvas?.enabled||!model.paths&&!model.editing)return;const p=point(event),layout=model.draft||model.state.canvas,canvas=ui('scene'),bounds=sceneGeometry(),screenWidth=bounds.width/bounds.scaleX,ratio=(bounds.height/bounds.scaleY)/screenWidth;let best={distance:Math.max(.02,12/screenWidth)};
+function roomTarget(event){
+	const canvas=event.currentTarget,bounds=canvas.getBoundingClientRect();
+	const index=room.pick((event.clientX-bounds.left)*canvas.width/bounds.width,(event.clientY-bounds.top)*canvas.height/bounds.height);
+	return officeRig(model.state?.canvas)?.[index]?.segment;
+}
+let roomPress;
+ui('scene').onpointerdown=event=>{
+	if(model.view==='room'){
+		if(model.online&&event.isPrimary&&event.button===0){
+			roomPress={id:event.pointerId,target:roomTarget(event)};
+			event.currentTarget.setPointerCapture(event.pointerId);
+		}
+		return;
+	}
+	if(!model.online||!model.state?.canvas?.enabled||!model.paths&&!model.editing)return;const p=point(event),layout=model.draft||model.state.canvas,canvas=ui('scene'),bounds=sceneGeometry(),screenWidth=bounds.width/bounds.scaleX,ratio=(bounds.height/bounds.scaleY)/screenWidth;let best={distance:Math.max(.02,12/screenWidth)};
 	layout.strips.forEach((path,index)=>{if(model.editing)for(const handle of ['a','b']){const d=Math.hypot(p[0]-path[handle][0],(p[1]-path[handle][1])*ratio);if(d<best.distance)best={distance:d,index,handle};}const d=distance(p,path.a,path.b);if(d<best.distance&&!['a','b'].includes(best.handle))best={distance:d,index,handle:'move'};});if(best.index===undefined)return;model.target=layout.strips[best.index].segment;
 	if(model.editing){drag={...best,point:p,path:structuredClone(layout.strips[best.index])};canvas.setPointerCapture(event.pointerId);}render();draw();
 };
 ui('scene').onpointermove=event=>{if(!drag||!model.editing||!model.online)return;const p=point(event),bounds=sceneGeometry(),movement=Math.hypot((p[0]-drag.point[0])*bounds.width/bounds.scaleX,(p[1]-drag.point[1])*bounds.height/bounds.scaleY);if(movement<3&&!drag.moved)return;drag.moved=true;const path=layoutDraft().strips[drag.index];
 	if(drag.handle==='move'){let dx=p[0]-drag.point[0],dy=p[1]-drag.point[1];dx=clamp(dx,-Math.min(drag.path.a[0],drag.path.b[0]),1-Math.max(drag.path.a[0],drag.path.b[0]));dy=clamp(dy,-Math.min(drag.path.a[1],drag.path.b[1]),1-Math.max(drag.path.a[1],drag.path.b[1]));for(const key of ['a','b'])path[key]=[drag.path[key][0]+dx,drag.path[key][1]+dy];}else path[drag.handle]=p.map(v=>clamp(v,0,1));layoutChanged();
-};ui('scene').onpointerup=ui('scene').onpointercancel=()=>drag=null;
-function connectSocket(){if(socket)socket.close();const url=new URL(getURL('/ws'),location.href);url.protocol=url.protocol==='https:'?'wss:':'ws:';socket=new WebSocket(url);window.ws=socket;socket.binaryType='arraybuffer';socket.onopen=()=>socket.send('{"lv":true}');socket.onmessage=event=>{if(typeof event.data==='string'){try{const value=JSON.parse(event.data);if(value.info)model.info=value.info;receive(value);}catch{}return;}const bytes=new Uint8Array(event.data);if(bytes.length<5||bytes[0]!==76)return;let width,height,offset;if(bytes[1]===2){width=bytes[2];height=bytes[3];offset=4;}else if(bytes[1]===1){width=(bytes.length-2)/3;height=1;offset=2;}else return;if(!Number.isInteger(width)||!width||!height||width*height>4096||bytes.length<offset+width*height*3||bytes.length>4+4096*3)return;model.frame={width,height,data:bytes.slice(offset,offset+width*height*3)};model.lastFrame=Date.now();draw();};socket.onclose=()=>{model.frame=null;draw();clearTimeout(reconnectTimer);reconnectTimer=setTimeout(()=>{if(model.online)connectSocket();},3000);};socket.onerror=()=>socket.close();}
-async function init(){if(initializing)return;initializing=true;ui('retry').disabled=true;try{getLoc();const [state,info,effects,fxdata,palettes]=await Promise.all(['/json/state','/json/info','/json/effects','/json/fxdata','/json/palettes'].map(path=>api(path)));if(!Array.isArray(state.seg)||!state.seg.length)throw new Error('Controller has no segments');Object.assign(model,{info,effects,fxdata,palettes:palettes.map(name=>String(name).replace(/^\*\s*/,''))});connection(true);receive(state);await loadPalettes();render();setText('command-status','Ready');connectSocket();}catch(error){connection(false);showError(error);}finally{initializing=false;ui('retry').disabled=false;}}
+};
+ui('scene').onlostpointercapture=ui('scene').onpointercancel=()=>{drag=roomPress=null;};
+ui('scene').onpointerup=event=>{
+	drag=null;
+	const press=roomPress;
+	roomPress=null;
+	if(!press||event.pointerId!==press.id||model.view!=='room'||!model.online)return;
+	if(press.target!==undefined&&roomTarget(event)===press.target){
+		model.target=press.target;
+		render();
+		draw();
+	}
+};
 const editHistory=createEditHistory();
 const renderColorEditor=createColorEditor();
 const studio=createStudio();
-ui('retry').onclick=init;connection(false);init();
-async function refresh(){draw();if(!model.pending&&!initializing){try{if(!model.online)await init();else{const next=await api('/json');if(next.info)model.info=next.info;receive(next);}}catch{connection(false);}}refreshTimer=setTimeout(refresh,3000);}
-refreshTimer=setTimeout(refresh,3000);
-window.addEventListener('pagehide',()=>{clearTimeout(refreshTimer);clearTimeout(reconnectTimer);if(socket){socket.onclose=null;socket.close();}});
-window.addEventListener('pageshow',event=>{if(event.persisted){init();clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,3000);}});
+const transport=createControlTransport({
+	model,history:editHistory,receive,draw,
+	busy(value){ui('retry').disabled=value;},
+	async initialize(state){
+		connection(true);
+		receive(state);
+		await loadPalettes();
+		render();
+		setText('command-status','Ready');
+	},
+	disconnect(error){
+		connection(false);
+		if(error)showError(error);
+	}
+});
+ui('retry').onclick=transport.init;
+connection(false);
+transport.start();
+window.addEventListener('pagehide',transport.stop);
+window.addEventListener('pageshow',event=>{if(event.persisted)transport.start();});
 window.addEventListener('resize',()=>{draw();if(ui('sheet').open&&ui('sheet').sheetAnchor)placeSheet(ui('sheet').sheetAnchor);});
 // AI: end

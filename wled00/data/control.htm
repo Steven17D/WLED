@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-	<meta name="theme-color" content="#101116">
+	<meta name="theme-color" content="#101112">
 	<title>WLED · Canvas</title>
 	<link rel="stylesheet" href="control.css">
 	<script src="common.js"></script>
@@ -64,7 +64,7 @@
 					<button id="clear-look" class="icon-button" aria-label="Clear search" title="Clear search"><svg aria-hidden="true" class="icon"><use href="#icon-close"/></svg></button>
 					<kbd id="search-key">/</kbd>
 				</div>
-				<select id="short-filter" aria-label="Library filter">
+				<select id="short-filter" name="filter" aria-label="Library filter">
 					<option value="all">All</option><option value="stars">Starred</option><option value="recent">Recent</option>
 				</select>
 				<div class="filters" role="group" aria-label="Library filter">
@@ -78,10 +78,10 @@
 			<section class="stage" aria-label="Live lighting preview">
 				<div class="stage-toolbar">
 					<h2 class="stage-title">Preview</h2>
-					<div class="segmented" aria-label="Preview mode"><button id="scene-tab" aria-pressed="true">Scene</button><button id="strips-tab" aria-pressed="false">Strips</button></div>
-					<div class="stage-actions"><button id="paths-button" aria-label="Show strip paths" aria-pressed="true" title="Show strip paths"><svg aria-hidden="true" class="icon"><use href="#icon-path"/></svg><span>Paths</span></button><button id="layout-button" aria-label="Edit strip layout" title="Edit strip layout"><svg aria-hidden="true" class="icon"><use href="#icon-layout"/></svg><span>Layout</span></button></div>
+					<div class="segmented" aria-label="Preview mode"><button id="room-tab" aria-pressed="false" hidden>Room</button><button id="scene-tab" aria-pressed="true">Matrix</button><button id="strips-tab" aria-pressed="false">Strips</button></div>
+					<div class="stage-actions"><button id="paths-button" aria-label="Show strip paths" aria-pressed="true" title="Show strip paths"><svg aria-hidden="true" class="icon"><use href="#icon-path"/></svg><span>Paths</span></button><button id="layout-button" aria-label="Edit strip layout" title="Edit strip layout"><span>Layout</span></button></div>
 				</div>
-				<div class="artboard"><canvas id="scene" width="960" height="600" aria-label="Live controller scene and strip paths"></canvas></div>
+				<div class="artboard"><canvas id="scene" width="960" height="600" aria-label="Lighting preview. Use the target menu to select a scene or strip."></canvas></div>
 				<div id="strip-dock" class="strip-dock" aria-label="Select a strip"></div>
 				<div class="stage-caption"><div class="preview-caption"><span id="frame-status">Waiting for controller</span><span id="scene-caption">Pixels come from the controller</span></div><label class="inline"><input type="checkbox" id="boost" checked> Preview boost</label></div>
 			</section>
@@ -91,11 +91,13 @@
 					<div class="history"><button id="undo" class="icon-button" aria-label="Undo" title="Undo"><svg aria-hidden="true" class="icon"><use href="#icon-undo"/></svg></button><button id="redo" class="icon-button" aria-label="Redo" title="Redo"><svg aria-hidden="true" class="icon"><use href="#icon-redo"/></svg></button><button id="expand" class="icon-button" aria-label="Expand controls" title="Expand controls"><svg aria-hidden="true" class="icon"><use href="#icon-layout"/></svg></button></div>
 				</div>
 				<div class="controls-scroll" id="controls-scroll"><fieldset id="lighting" disabled>
+					<div class="tone-bank">
 					<div class="effect-controls">
 						<button id="effect-button" class="selector"><span class="selector-copy"><span class="selector-label">Effect</span><span id="effect-name">—</span></span><span id="effect-preview" class="thumbnail"></span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
 						<button id="palette-button" class="selector"><span class="selector-copy"><span class="selector-label">Palette</span><span id="palette-name">—</span></span><span id="palette-preview" class="thumbnail"></span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
 					</div>
 					<p id="strip-guide" hidden>This strip follows the scene. Choose an effect to control it separately.</p>
+					</div>
 					<div id="parameters"></div>
 					<div class="color-controls">
 						<div class="label-row"><span id="color-label">Primary color</span><div class="color-slots" id="color-slots"><button data-color="0" aria-label="Primary color" aria-pressed="true"></button><button data-color="1" aria-label="Secondary color" aria-pressed="false"></button><button data-color="2" aria-label="Third color" aria-pressed="false"></button></div></div>
@@ -131,6 +133,8 @@
 	<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-header"><button id="sheet-back" class="icon-button" aria-label="Back" hidden><svg aria-hidden="true" class="icon"><use href="#icon-back"/></svg></button><h2 id="sheet-title"></h2><button id="sheet-close" class="icon-button" aria-label="Close" title="Close"><svg aria-hidden="true" class="icon"><use href="#icon-close"/></svg></button></div><div id="sheet-body" class="sheet-body"></div></dialog>
 	<!-- AI: end -->
 	<script src="control-previews.js"></script>
+	<script src="control-room.js"></script>
+	<script src="control-transport.js"></script>
 	<script src="control-studio.js"></script>
 	<script src="control.js"></script>
 </body>

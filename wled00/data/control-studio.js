@@ -60,13 +60,13 @@ function createStudio() {
 		view.recent=[entry.id,...view.recent.filter(id=>id!==entry.id)].slice(0,16);
 		if(field===kind&&view.filter==='recent')filter(false);
 	}
-	function rowFor([id,name]){
+	function rowFor([id,name],index){
 		const entry={id,name,key:kind+':'+id+':'+name};
 		entry.row=node('div',undefined,'result');
 		entry.pick=button('',()=>choose(entry),'pick');
 		entry.pick.title=name;
 		entry.pick.setAttribute('aria-label',name);
-		entry.pick.append(kind==='fx'?effectThumb(id):paletteThumb(id),node('span',name,'result-name'));
+		entry.pick.append(kind==='fx'?effectThumb(id,index>=12):paletteThumb(id),node('span',name,'result-name'));
 		entry.star=button('',()=>toggle(entry),'star');
 		entry.star.append(icon('star'));star(entry);
 		entry.pick.tabIndex=entry.star.tabIndex=-1;
@@ -255,11 +255,19 @@ function createStudio() {
 		if(event.key==='/'){
 			event.preventDefault();open(kind,event.target);search.focus();search.select();
 		}
-		if(event.target.matches('.pick,.star')&&['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+		if(event.target.matches('.pick,.star')&&['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key)){
 			event.preventDefault();
 			const row=event.target.parentNode;
-			const dest={ArrowDown:row.nextElementSibling,ArrowUp:row.previousElementSibling,Home:list.firstElementChild,End:list.lastElementChild};
-			dest[event.key]?.querySelector(event.target.matches('.star')?'.star':'.pick').focus();
+			const style=getComputedStyle(list);
+			const columns=style.display==='grid'?style.gridTemplateColumns.split(' ').length:1;
+			const index=Array.prototype.indexOf.call(list.children,row);
+			const column=index%columns;
+			const offsets={
+				ArrowDown:columns,ArrowUp:-columns,ArrowLeft:column?-1:0,
+				ArrowRight:column<columns-1?1:0,Home:-index,End:list.childElementCount-1-index
+			};
+			const next=list.children[index+offsets[event.key]];
+			next?.querySelector(event.target.matches('.star')?'.star':'.pick').focus();
 		}
 	});
 	return {sync,availability};
@@ -449,4 +457,55 @@ function createColorEditor(){
 	return sync;
 }
 
+
+// The actual range supplies keyboard and assistive input. A drag adjusts
+// relative to the initial reading. A tap selects a point on the dial.
+function createDial(name,value,max){
+	const element=input('range',value,0,max);
+	element.setAttribute('aria-label',name);
+	const wrapper=node('label',undefined,'dial');
+	const face=node('span',undefined,'dial-face');
+	const output=node('output');
+	face.append(element,node('i'));
+	wrapper.append(node('span',name,'dial-label'),face,output);
+	let drag;
+	element.updateReading=element.oninput=()=>{
+		output.value=element.value;
+		face.style.setProperty('--angle',(element.valueAsNumber/max*270)+'deg');
+	};
+	element.updateReading();
+	element.onpointerdown=event=>{
+		if(drag||event.button!==0||element.matches(':disabled'))return;
+		event.preventDefault();
+		element.focus({preventScroll:true});
+		element.setPointerCapture(event.pointerId);
+		drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:element.valueAsNumber};
+	};
+	element.onpointermove=event=>{
+		if(drag?.id!==event.pointerId)return;
+		const dx=event.clientX-drag.x,dy=drag.y-event.clientY;
+		if(Math.hypot(dx,dy)<4&&!drag.moved)return;
+		drag.moved=true;
+		element.value=drag.start+(dx+dy)*max/(event.shiftKey?750:180);
+		element.updateReading();
+	};
+	element.onpointerup=event=>{
+		if(drag?.id!==event.pointerId)return;
+		const {start,moved}=drag;
+		drag=null;
+		if(!moved){
+			const box=element.getBoundingClientRect();
+			const x=event.clientX-box.left-box.width/2,y=event.clientY-box.top-box.height/2;
+			if(Math.hypot(x,y)<box.width*.14)return;
+			element.value=(Math.atan2(x,-y)/(1.5*Math.PI)+.5)*max;
+			element.updateReading();
+		}
+		if(start!==element.valueAsNumber)element.onchange();
+	};
+	element.onlostpointercapture=element.onpointercancel=event=>{
+		if(drag?.id!==event.pointerId)return;
+		element.value=drag.start;drag=null;element.updateReading();
+	};
+	return {wrapper,element};
+}
 // AI: end

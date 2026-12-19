@@ -3,12 +3,12 @@ version: alpha
 name: WLED Canvas
 description: Lighting controls for people adjusting an entire scene or a single LED strip.
 colors:
-  background: "#101116"
-  on-background: "#f5f5f7"
-  muted: "#b7b7c2"
-  primary: "#c1b4ff"
-  on-primary: "#18132c"
-  surface: "#1a1b23"
+  background: "#101112"
+  on-background: "#f8f7f4"
+  muted: "#bcbdbd"
+  primary: "#ff8151"
+  on-primary: "#20130d"
+  surface: "#212324"
 typography:
   display:
     fontFamily: system-ui
@@ -67,70 +67,67 @@ components:
 
 ## Overview
 
-Operate mode. Keep the LED frame dominant so changes in the room are easy to
-compare with the preview. Use a persistent library, a central stage and a mixer. On compact screens, keep the stage visible above a switchable editor.
-A quiet dot grid frames the lights without changing the pixels. Match the four strip indicators to the canvas paths.
-Keep the target visible when the controls scroll.
+Operate mode. Model the control surface on a physical lighting desk. Put
+the output first. A spatial view of the Office rig shows where the lights
+land, while the Matrix and Strips views preserve the underlying readings.
+Generic strips and matrix controllers open on their actual canvas.
+The room is an illustration computed locally from four paths. Never infer
+light from a strip which has its own independent effect.
 
 ## Colors
 
-The lilac focus ring matches the primary action. Use #81828f for inactive
-slider rails and swatch outlines, #51457d for a selected strip and #d5d5dd
-for secondary text. Separators use #ffffff16 and grid points use #ffffff19.
-The scene supplies the strip colors. Effect thumbnails are reference images.
+Use a charcoal case, milled graphite controls and one signal orange accent.
+Use #858788 for rails, #63331f for selected keys, #dededb for secondary
+labels, #ffffff16 for seams and #ffffff19 for the matrix grid.
+The stage uses #090a0c and the library #171819. Key faces shade from
+#36383a to #26282a, the case from #2a2c2e to #1b1c1e. Knobs grade from
+#505357 through #303235 to #202022 over #17181a. Power ranges from
+#ff9268 to #f56b39. Light and shadow on hardware edges use translucent
+white and black. Use a 2px track radius and 3px thumb radius on the master
+fader. Segmented meters show sample positions. The logo echoes the meter.
+Simulated light, thumbnails and picker colors are data, independent of the theme.
 
 ## Typography
 
-Use the existing platform font stack, compact labels, and tabular LED counts.
-Give device and target names priority over metadata. Library names, tab
-titles, search and selection titles use the 1rem body scale. Use 600 weight
-for the active target and section titles. Filters and counts use the .85rem
-label scale. Short landscape screens use .8rem tool names to fit four equal
-touch targets. Use the 6px key radius for shortcut hints and library artwork.
+Use system-ui for control names, with 600 weight on selections. Use
+ui-monospace for instrument readings, strip numbers, and small labels at
+.8rem to .85rem with tabular numbers. Set the WLED mark in tight bold italic
+type at 1.35rem. Minimum target size for touch is 44px.
 
 ## Layout & Spacing
 
-Keep the header and preview fixed. Use the available preview width to choose
-between one row of four strips and two rows of two. Use 44px touch controls.
-The inspector starts with the selected look. Controls follow the effect on
-small screens. Put four destinations within thumb reach. When space is tight
-let the mixer expand over the stage. Use the same library at every size.
-Reference thumbnails describe effects, while the mixer shows the selected
-RGB channels. The simulator approximates the scene and identifies itself.
+    WLED   Office          master dimmer    power      save  presets  setup
+    Room   Matrix   Strips              Layout    |  Effects     Palettes
+                    illuminated rig               |  search and filters
+    four selectable output meters                 |  reference artwork
+    target                            undo redo   |  and favorites
+    effect / palette    dials     color mixer     |  results count
 
-    device                 brightness    power     save    presets    settings
-    effects / palettes   | scene / strips    layout | target     undo   redo
-    search and filters   | preview                  | look and color mixer
-    selectable rows      | numbered strips          | channels and parameters
-    starred and recent   | simulated or live status | confirmation and errors
-
-    compact editor     Tune     Color     Effects     Palettes
-
-Use the lilac accent on the selected tab, the selection background at low
-opacity on the playing row, and visible stars on saved browser favorites.
-Use 44px controls on touch screens. Color axes use the HSV color model.
-The mixer handle has a white outline over the selected color and a dark
-edge for contrast. The library uses 6px thumbnail corners and 8px row corners.
+On phones the instrument sits below the rig, with four thumb destinations
+along the bottom. On short screens the two halves sit side by side.
+Use 4, 8, 12, 16, 20, 24 and 32px spacing steps. Keep dialog actions visible.
 
 ## Elevation & Depth
 
-Use thin lines between groups. Use system-ui for the device name and all controls. Reserve raised surfaces for temporary pickers.
+Use recessed tracks, thin highlights and directional shadows on keys.
+Knobs have a raised knurled edge, calibrated sweep and a single pointer.
+The room is the only illustration. Its light changes with the scene.
 
 ## Shapes
 
-Use 10px control radii, a 14px frame, 12px dialogs and numbered strip markers.
-Use 7px thumbnails in the inspector and 8px thumbnails in the picker. Compact
-landscape thumbnails share the 4px radius of the strip samples.
+Use 4px strip meters, 6px key corners, 8px controls, 10px thumbnails,
+12px dialogs and circles on dials. Split adjacent sections with seams.
 
 ## Components
 
-Use the built-in icon sprite, hardware capabilities, and existing focus,
-disabled, loading, error and reduced-motion states. Preserve keyboard order.
+Use existing icon symbols, native range inputs for keyboard interaction
+and one shared library. Keep strip selection accessible by name. Preserve
+the layout editor, device capabilities, disabled states and status readback.
 
 ## Do's and Don'ts
 
-Keep the simulator label visible. Show sampled path colors only when fresh scene data exists. Avoid obscuring the lighting frame with
-decorative graphics. Do not imply that simulated pixels represent an effect.
-Avoid focusing search automatically when a phone picker opens.
-Avoid wrapping the preview and its segmented controls in another rounded card.
-Avoid making every action in a long results list a separate Tab stop.
+Keep simulation explicit. Preserve every hardware ID. Avoid fetching assets
+at runtime. Avoid automatic focus on phone search and tabbing through the
+entire library. Keep the live readings available when viewing a room.
+
+2026-12-19 GPT-6.3 Astra. Avoid using one icon for layout editing and expanding the mixer.
