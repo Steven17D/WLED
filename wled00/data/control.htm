@@ -9,6 +9,7 @@
 	<link rel="stylesheet" href="control-catalogue.css">
 	<link rel="stylesheet" href="control-pages.css">
 	<link rel="stylesheet" href="control-wheel.css">
+	<link rel="stylesheet" href="control-art.css">
 	<script src="common.js"></script>
 </head>
 <body>
@@ -111,7 +112,7 @@
 								<input type="range" min="0" max="100" name="saturation" aria-label="Saturation">
 								<input type="range" min="0" max="100" name="value" aria-label="Color value">
 							</div>
-							<div id="hue-strip" title="Hue"><input type="range" min="0" max="360" name="hue" aria-label="Hue"></div>
+							<div id="hue-strip" title="Hue"><i id="lens-fill" aria-hidden="true"></i><input type="range" min="0" max="360" name="hue" aria-label="Hue"></div>
 							<div id="color-swatches" role="group" aria-label="Quick colors"></div>
 						</div>
 						<div class="color-row"><input id="color" name="color" autocomplete="off" type="color" value="#e5ae9c" aria-label="Selected color"><input id="hex" name="hex" autocomplete="off" spellcheck="false" maxlength="7" pattern="#[0-9a-fA-F]{6}" aria-label="Hex color" value="#e5ae9c"><button id="swap" class="icon-button" aria-label="Swap primary and secondary colors" title="Swap colors"><svg aria-hidden="true" class="icon"><use href="#icon-swap"/></svg></button></div>
@@ -143,19 +144,21 @@
 						<span class="legend"><strong>Saved looks</strong></span>
 					</button>
 					<button id="quick-save" class="petal">
-						<span class="exposure" aria-hidden="true"></span>
-						<span class="legend"><strong>Save look</strong></span>
+						<span id="exposure" class="exposure" aria-hidden="true"></span>
+						<span class="legend"><strong>Save look</strong><small id="save-source"></small></span>
 					</button>
 					<button id="settings-button" class="petal">
 						<span class="faders" aria-hidden="true"><i></i><i></i><i></i></span>
 						<span class="legend"><strong>Settings</strong></span>
 					</button>
 					<button id="info-button" class="petal">
-						<span class="pixels" aria-hidden="true"></span>
-						<span class="legend"><strong>About</strong></span>
+						<canvas id="menu-matrix" class="pixels" aria-hidden="true" width="8" height="8"></canvas>
+						<span class="legend"><strong>About</strong><small id="menu-chip"></small></span>
 					</button>
 					<div id="menu-disc">
+						<div id="menu-plate"></div>
 						<strong id="menu-name"></strong>
+						<span id="led-total"></span>
 						<div id="menu-monitor"></div>
 						<button id="preview-button"><svg class="icon" aria-hidden="true"><use href="#icon-path"/></svg>View lights</button>
 					</div>
@@ -181,6 +184,7 @@
 	<script src="control-studio.js"></script>
 	<script src="control-pages.js"></script>
 	<script src="control-catalogue.js"></script>
+	<script src="control-art.js"></script>
 	<script src="control-motion.js"></script>
 	<script src="control.js"></script>
 </body>

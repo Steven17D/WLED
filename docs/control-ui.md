@@ -7,10 +7,13 @@ same instrument fills the screen in portrait and landscape. The existing
 ## Using the controller
 
 - Drag around the ring to dim all lights. Power, undo and redo sit above
-  the live preview. The target button below it selects a scene or strip.
+  the live preview. The target button below it opens the scene and strip
+  picker. Each strip shows a sample of its lights when data is available.
 - Select Effect, Palette, Color or Tune to expand that corner into an editor.
   Choosing a look returns to the instrument. Back or Escape retraces the
   path through the menus and returns focus to the original control.
+  With motion enabled, drag Back to preview the return. Release after a
+  short pull to stay in the editor or pull farther to go back.
 - Drag either miniature dial directly to make a quick adjustment. Tap it to
   see the full Tune controls. The live preview follows you into Tune, where
   the Office rig also shows samples in physical strip order when space allows.
@@ -20,6 +23,9 @@ same instrument fills the screen in portrait and landscape. The existing
 - Select the device name to view lights, load or save a look, open settings
   or check device information. View lights opens Room, Matrix and Strips.
 - Large collections and forms split into pages that fit the available space.
+  Swipe sideways on a menu page or use Previous and Next. With motion
+  enabled, pull down on the header to dismiss navigation menus. Forms
+  keep their explicit close controls so a drag cannot discard edits.
   Native firmware pages and the raw JSON text field keep their own scrolling.
   Reduced motion skips the expansion and return animations.
 - Room is an illustration for the four named Office paths (Light Bar, Desk,

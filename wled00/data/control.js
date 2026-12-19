@@ -82,18 +82,61 @@ function changeSegment(values,description) {const id=segment()?.id;if(id!==undef
 function clearSheet() {sheetVersion++;if(ui('sheet').sheetAnchor)ui('sheet').sheetAnchor.setAttribute('aria-expanded','false');const native=!!ui('sheet-body').querySelector('iframe');if(sheetCleanup){const cleanup=sheetCleanup;sheetCleanup=null;cleanup();}ui('sheet').querySelector(':scope > .sheet-actions')?.remove();ui('sheet-body').replaceChildren();resumePreview();if(native)refreshPalettes();}
 function placeSheet(anchor) {const dialog=ui('sheet');if(!anchor){for(const key of ['--sheet-left','--sheet-top','--sheet-width'])dialog.style.removeProperty(key);return;}const rect=anchor.getBoundingClientRect(),width=Math.min(380,innerWidth-32),height=Math.min(dialog.getBoundingClientRect().height||500,innerHeight-32),beside=anchor.closest('.inspector')&&rect.left-width-12>=16,left=clamp(beside?rect.left-width-12:rect.right-width,16,innerWidth-width-16),top=clamp(beside?rect.top-24:rect.bottom+10,16,Math.max(16,innerHeight-height-16));dialog.style.setProperty('--sheet-width',width+'px');dialog.style.setProperty('--sheet-left',left+'px');dialog.style.setProperty('--sheet-top',top+'px');}
 function openSheet(title,back,options={}) {
-	const dialog=ui('sheet'),wasOpen=dialog.open;if(!back&&wasOpen&&dialog.dataset.kind==='advanced')back=advancedSheet;
+	const dialog=ui('sheet'),wasOpen=dialog.open;
+	const returning=document.activeElement===ui('sheet-back');
+	if(!back&&wasOpen&&dialog.dataset.kind==='advanced')back=advancedSheet;
 	if(!wasOpen)sheetOpener=document.activeElement?.matches('button')?document.activeElement:options.anchor;
-	clearSheet();const version=sheetVersion;ui('sheet-title').textContent=title;ui('sheet-body').className='sheet-body';dialog.dataset.presentation='sheet';dialog.dataset.kind=options.kind||'form';dialog.sheetAnchor=options.anchor||null;if(options.anchor){options.anchor.setAttribute('aria-haspopup','dialog');options.anchor.setAttribute('aria-expanded','true');}placeSheet(options.anchor);ui('sheet-back').hidden=!back;ui('sheet-back').onclick=back||null;if(!wasOpen){dialog.showModal();instrument.arrive(dialog,sheetOpener);}requestAnimationFrame(()=>{if(!dialog.open||sheetVersion!==version)return;if(dialog.sheetAnchor)placeSheet(dialog.sheetAnchor);if(!dialog.contains(document.activeElement))(dialog.querySelector('.sheet-body input:enabled:not([type=hidden]), .sheet-body select:enabled, .sheet-body button:enabled')||ui('sheet-close')).focus({preventScroll:true});});return ui('sheet-body');
+	if(dialog.hasAttribute('data-closing')){
+		instrument.cancelPanel();
+		dialog.removeAttribute('data-closing');
+		dialog.inert=false;
+	}
+	clearSheet();
+	const version=sheetVersion;
+	ui('sheet-title').textContent=title;
+	ui('sheet-body').className='sheet-body';
+	dialog.dataset.presentation='sheet';
+	dialog.dataset.kind=options.kind||'form';
+	dialog.sheetAnchor=options.anchor||null;
+	if(options.anchor){
+		options.anchor.setAttribute('aria-haspopup','dialog');
+		options.anchor.setAttribute('aria-expanded','true');
+	}
+	placeSheet(options.anchor);
+	ui('sheet-back').hidden=!back;
+	ui('sheet-back').onclick=back||null;
+	if(!wasOpen)dialog.showModal();
+	instrument.arrive(dialog,sheetOpener,wasOpen,returning);
+	requestAnimationFrame(()=>{
+		if(!dialog.open||sheetVersion!==version)return;
+		if(dialog.sheetAnchor)placeSheet(dialog.sheetAnchor);
+		if(!dialog.contains(document.activeElement)){
+			const first=dialog.querySelector('.sheet-body input:enabled:not([type=hidden]), .sheet-body select:enabled, .sheet-body button:enabled');
+			(first||ui('sheet-close')).focus({preventScroll:true});
+		}
+	});
+	return ui('sheet-body');
 }
 // Actions remain reachable on every form page.
 function sheetActions(...actions) {const footer=node('div',undefined,'sheet-actions');footer.append(...actions);ui('sheet').append(footer);return footer;}
 function resumePreview(){transport.resumePreview();}
 function refreshPalettes(){if(model.online)loadPalettes().then(()=>render()).catch(()=>{});}
-function closeSheet(instant=false) {if(!ui('sheet').open)return;if(instant!==true)instrument.depart(ui('sheet'),sheetOpener);ui('sheet').close();clearSheet();if(sheetOpener?.isConnected&&!sheetOpener.disabled)sheetOpener.focus();}
-ui('sheet-close').onclick=closeSheet;
+function closeSheet(instant=false) {
+	const dialog=ui('sheet');
+	if(!dialog.open||dialog.hasAttribute('data-closing'))return;
+	sheetVersion++;
+	dialog.setAttribute('data-closing','');
+	dialog.inert=true;
+	instrument.depart(dialog,sheetOpener,()=>{
+		dialog.close();
+		dialog.removeAttribute('data-closing');
+		dialog.inert=false;
+		clearSheet();
+		if(sheetOpener?.isConnected&&!sheetOpener.disabled)sheetOpener.focus({preventScroll:true});
+	},instant===true);
+}
+ui('sheet-close').onclick=event=>closeSheet(event.detail===0);
 ui('sheet').oncancel=event=>{event.preventDefault();closeSheet(true);};
-ui('sheet').addEventListener('close',()=>{if(ui('sheet').open)return;clearSheet();if(sheetOpener?.isConnected&&!sheetOpener.disabled)sheetOpener.focus();});
 ui('sheet').addEventListener('click',event=>{if(event.target===ui('sheet')){const rect=ui('sheet').getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSheet();}});
 // Render gradient stops returned by /json/palx, including live custom colors and default palettes.
 function paletteGradient(id) {
@@ -136,6 +179,7 @@ function render() {
 	ui('color-slots').querySelectorAll('button').forEach((item,index)=>{item.style.backgroundColor=colorHex(seg.col?.[index]||[0,0,0]);item.setAttribute('aria-pressed',String(index===model.color));});
 	setLegend('effect-name',model.effects[seg.fx]||`Effect ${seg.fx}`);setLegend('palette-name',model.palettes[seg.pal]||`Custom palette ${seg.pal}`);
 	ui('effect-preview').replaceWith(Object.assign(effectThumb(seg.fx),{id:'effect-preview'}));ui('palette-preview').replaceWith(Object.assign(paletteThumb(seg.pal),{id:'palette-preview'}));
+	refreshArtwork(seg);
 	ui('palette-button').disabled=!model.palettes.length||!(seg.lc&1);renderParameters(seg);
 	ui('follow-scene-button').hidden=!s.canvas?.enabled||seg.id===s.canvas.scene||seg.fx===s.canvas.sliceFx;
 	ui('orientation-button').hidden=!(seg.stopY-seg.startY>1);setText('orientation-name',seg.tp?(seg.rev&&!seg.rY?'90°':!seg.rev&&seg.rY?'270°':'Custom'):seg.rev&&seg.rY?'180°':!seg.rev&&!seg.rY?'0°':'Custom');
@@ -215,17 +259,97 @@ function renderParameters(seg){
 		bank.append(wrapper);
 	});
 }
-ui('target-button').onclick=()=>{const body=openSheet('Adjust',null,{anchor:ui('target-button'),kind:'target'});for(const item of model.state.seg){const row=button('',()=>{model.target=item.id;render();closeSheet();draw();},'menu-row');row.append(node('span',nameOf(item),'item-name'),node('small',item.id===model.target?'✓':String(item.id)));body.append(row);}body.append(button('All selected segments',()=>{const body=openSheet('Selected segments',()=>ui('target-button').onclick());body.append(note('Color and effect controls target the segment shown in the inspector. These switches set WLED’s selected-segment group for presets and API commands.'));for(const item of model.state.seg){const c=checkbox(nameOf(item),item.sel);c.element.onchange=()=>change({seg:[{id:item.id,sel:c.element.checked}]});body.append(c.wrapper);}},'full-row'));};
+// Reuse the sampled strip canvases. Independent strips have no frame data.
+ui('target-button').onclick=()=>{
+	const body=openSheet('Adjust lights',null,{anchor:ui('target-button'),kind:'target'});
+	const layout=model.state.canvas;
+	for(const item of model.state.seg){
+		const row=button('',()=>{model.target=item.id;render();closeSheet();draw();},'menu-row target-row');
+		const scene=layout?.enabled&&layout.scene===item.id;
+		const path=layout?.enabled&&layout.strips?.find(strip=>strip.segment===item.id);
+		const copy=node('span',undefined,'target-copy');
+		const source=scene?layout.width+' × '+layout.height+' canvas':(path?.len||item.len||item.stop-item.start)+' LEDs';
+		copy.append(node('span',nameOf(item),'item-name'),node('small',source));
+		row.setAttribute('aria-pressed',String(item.id===model.target));
+		const indicator=node('span',undefined,'target-indicator');
+		indicator.setAttribute('aria-hidden','true');
+		row.append(indicator,copy);
+		if(path&&item.fx===layout.sliceFx){
+			const sample=node('canvas',undefined,'target-sample');
+			sample.dataset.segment=item.id;sample.width=48;sample.height=1;
+			sample.setAttribute('aria-hidden','true');
+			row.append(sample);
+		}else {
+			const preview=effectThumb(item.fx);
+			if(item.fx===0)preview.style.background=colorHex(item.col?.[0]||[0,0,0]);
+			row.append(preview);
+		}
+		body.append(row);
+	}
+	const selection=button('Selected segments',()=>{
+		const body=openSheet('Selected segments',()=>ui('target-button').onclick());
+		body.append(note('Choose which segments are included in group commands and selected-only presets. Your current editing target stays the same.'));
+		for(const item of model.state.seg){
+			const c=checkbox(nameOf(item),item.sel);
+			c.element.onchange=()=>change({seg:[{id:item.id,sel:c.element.checked}]});
+			body.append(c.wrapper);
+		}
+	},'full-row');
+	selection.append(icon('chevron'));body.append(selection);draw();
+};
 ui('power').onclick=()=>change({on:!model.state.on});ui('brightness').oninput=()=>{setText('brightness-value',percent(ui('brightness').value));rangeProgress(ui('brightness'));};ui('brightness').onchange=()=>change({bri:Number(ui('brightness').value)});
 ui('color-slots').querySelectorAll('button').forEach(item=>item.onclick=()=>{model.color=Number(item.dataset.color);render();});
 function sendColor(hex,white) {const colors=structuredClone(segment().col||[[0,0,0,0],[0,0,0,0],[0,0,0,0]]);if(hex){if(!/^#[0-9a-f]{6}$/i.test(hex)){showError(new Error('Use a six-digit hex color'));render();return;}colors[model.color]=[1,3,5].map(index=>parseInt(hex.slice(index,index+2),16)).concat(colors[model.color]?.[3]||0);}if(white!==undefined)colors[model.color][3]=white;changeSegment({col:colors});}
 ui('color').onchange=()=>sendColor(ui('color').value);ui('hex').onchange=()=>sendColor(ui('hex').value);ui('white').oninput=()=>{setText('white-value',percent(ui('white').value));rangeProgress(ui('white'));};ui('white').onchange=()=>sendColor(null,Number(ui('white').value));ui('cct').oninput=()=>{setText('cct-value',percent(ui('cct').value));rangeProgress(ui('cct'));};ui('cct').onchange=()=>changeSegment({cct:Number(ui('cct').value)});ui('swap').onclick=()=>{const colors=structuredClone(segment().col);[colors[0],colors[1]]=[colors[1],colors[0]];changeSegment({col:colors});};
 ui('sync-button').onclick=()=>change({udpn:{send:!model.state.udpn?.send}});
 ui('follow-scene-button').onclick=()=>changeSegment({fx:model.state.canvas.sliceFx});
-ui('orientation-button').onclick=()=>{const body=openSheet('Scene orientation',advancedSheet);[[0,false,false,false],[90,true,false,true],[180,true,true,false],[270,false,true,true]].forEach(([angle,rev,rY,tp])=>body.append(button(angle+'°',()=>{closeSheet();changeSegment({rev,rY,tp});},'menu-row')));};
-ui('transition-button').onclick=()=>{const body=openSheet('Transition',advancedSheet);const value=input('number',(model.state.transition??0)/10,0,65);value.step=.1;body.append(label('Duration in seconds',value));sheetActions(button('Cancel',advancedSheet),button('Apply',()=>{if(!value.reportValidity())return;closeSheet();change({transition:Math.round(Number(value.value)*10)});},'primary'));};
+ui('orientation-button').onclick=()=>{
+	const body=openSheet('Scene orientation',advancedSheet,{kind:'orientation'});
+	for(const [angle,rev,rY,tp] of [[0,false,false,false],[90,true,false,true],[180,true,true,false],[270,false,true,true]]){
+		const key=button(angle+'°',()=>{closeSheet();changeSegment({rev,rY,tp});},'menu-row');
+		const direction=icon('up');
+		direction.style.transform='rotate('+angle+'deg)';
+		key.prepend(direction);
+		key.setAttribute('aria-pressed',String(ui('orientation-name').textContent===angle+'°'));
+		body.append(key);
+	}
+};
+// A calibrated slider and exact numeric entry share one draft.
+function timeControl(name,value,min,max,step=1){
+	const number=input('number',value,min,max),scale=input('range',value,min,max);
+	number.required=true;
+	number.step=scale.step=step;
+	number.name=name.toLowerCase().replace(/[^a-z]+/g,'-');
+	scale.name=number.name+'-slider';
+	const group=node('div',undefined,'time-control');
+	scale.setAttribute('aria-label',name);
+	number.oninput=()=>{if(number.validity.valid&&number.value!==''){scale.value=number.value;rangeProgress(scale);}};
+	scale.oninput=()=>{number.value=scale.value;rangeProgress(scale);};
+	rangeProgress(scale);
+	group.append(label(name,number),scale);
+	return {group,number};
+}
+ui('transition-button').onclick=()=>{
+	const body=openSheet('Transition',advancedSheet,{kind:'transition'});
+	const time=timeControl('Duration in seconds',(model.state.transition??0)/10,0,65,.1);
+	body.append(time.group);
+	sheetActions(button('Cancel',advancedSheet),button('Apply',()=>{
+		if(!time.number.reportValidity())return;
+		closeSheet();change({transition:Math.round(Number(time.number.value)*10)});
+	},'primary'));
+};
 ui('realtime-button').onclick=()=>{const body=openSheet('Realtime override',advancedSheet);body.append(note('Choose whether incoming DDP, E1.31, Art-Net or other realtime sources can take over the LEDs.'));['Use incoming live source','Override until the current stream ends','Override until reboot'].forEach((text,lor)=>body.append(button(text,()=>{closeSheet();change({lor});},'menu-row')));};
-ui('timer-button').onclick=()=>{const body=openSheet('Sleep timer',advancedSheet),s=model.state.nl||{};const minutes=input('number',s.dur||30,1,255),brightness=input('number',s.tbri||0,0,255),mode=select([[0,'Wait, then change'],[1,'Fade brightness'],[2,'Fade brightness and color'],[3,'Sunrise']],s.mode||0);body.append(label('Minutes',minutes),label('Target brightness (0–255)',brightness),label('Behavior',mode));sheetActions(button('Start timer',()=>{if(!minutes.reportValidity()||!brightness.reportValidity())return;closeSheet();change({nl:{on:true,dur:Number(minutes.value),tbri:Number(brightness.value),mode:Number(mode.value)}});},'primary'),button('Stop timer',()=>{closeSheet();change({nl:{on:false}});}));};
+ui('timer-button').onclick=()=>{
+	const body=openSheet('Sleep timer',advancedSheet,{kind:'timer'}),state=model.state.nl||{};
+	const minutes=timeControl('Minutes',state.dur||30,1,255);
+	const brightness=timeControl('Target brightness (0–255)',state.tbri||0,0,255);
+	const mode=select([[0,'Wait, then change'],[1,'Fade brightness'],[2,'Fade brightness and color'],[3,'Sunrise']],state.mode||0);
+	body.append(minutes.group,brightness.group,label('Behavior',mode));
+	sheetActions(button('Start timer',()=>{
+		if(!minutes.number.reportValidity()||!brightness.number.reportValidity())return;
+		closeSheet();change({nl:{on:true,dur:Number(minutes.number.value),tbri:Number(brightness.number.value),mode:Number(mode.value)}});
+	},'primary'),button('Stop timer',()=>{closeSheet();change({nl:{on:false}});}));
+};
 // Native segment fields retain their firmware meanings and capabilities.
 function segmentSheet(item=segment(),creating=false,back=advancedSheet) {
 	const body=openSheet(creating?'New segment':'Segment controls',back), fields={};
@@ -241,7 +365,17 @@ function segmentSheet(item=segment(),creating=false,back=advancedSheet) {
 ui('segment-button').onclick=()=>segmentSheet();
 // Borrow the existing advanced controls and restore them before leaving this sheet.
 function advancedSheet() {
-	if(!ui('advanced-controls'))return;const body=openSheet('More controls',null,{kind:'advanced'}),controls=ui('advanced-controls'),parent=controls.parentNode,placeholder=document.createComment('advanced controls home');parent.insertBefore(placeholder,controls);controls.hidden=false;body.append(controls);const boost=checkbox('Boost preview',ui('boost').checked);boost.element.onchange=()=>{ui('boost').checked=boost.element.checked;draw();};body.append(boost.wrapper,note('Only brightens this preview.'));
+	const controls=ui('advanced-controls');
+	if(!controls)return;
+	const body=openSheet('More controls',null,{kind:'advanced'}),parent=controls.parentNode;
+	const placeholder=document.createComment('advanced controls home');
+	parent.insertBefore(placeholder,controls);controls.hidden=false;body.append(controls);
+	const current=ui('segment-button').querySelector('span');
+	current.textContent=nameOf(segment());
+	current.title=current.textContent;
+	const boost=checkbox('Boost preview',ui('boost').checked);
+	boost.element.onchange=()=>{ui('boost').checked=boost.element.checked;draw();};
+	body.append(boost.wrapper,note('Brightens the preview without changing the LEDs.'));
 	sheetCleanup=()=>{placeholder.parentNode?.insertBefore(controls,placeholder);placeholder.remove();controls.hidden=true;};connection(model.online);
 }
 if(ui('advanced-button'))ui('advanced-button').onclick=advancedSheet;
@@ -253,18 +387,36 @@ async function loadPresets() {const version=++presetReadVersion,value=await api(
 function presetEntries() {return Object.entries(model.presets).filter(([id,value])=>Number(id)>0&&Number(id)<=250&&value&&typeof value==='object');}
 // Saved looks lead with their names and source metadata, with creation kept in a fixed footer.
 function presetSheet() {
-	const body=openSheet('Saved looks',null,{anchor:ui('presets-button'),kind:'presets'});body.classList.add('library-body');const version=sheetVersion,entries=presetEntries(),list=node('div',undefined,'preset-list');body.append(node('p','Saved on '+(model.info?.name||'your controller'),'library-context'),list);
+	const body=openSheet('Saved looks',null,{anchor:ui('presets-button'),kind:'presets'});body.classList.add('library-body');const version=sheetVersion,entries=presetEntries(),list=node('div',undefined,'preset-list');const context=node('div','Saved on '+(model.info?.name||'your controller'),'library-context');body.append(context,list);
 	const remember=key=>presetBookmark={scroll:body.scrollTop,key};
 	for(const [id,preset] of entries){const title=preset.n||'Preset '+id,active=Number(id)===(Number.isInteger(model.state.pl)&&model.state.pl>=0?model.state.pl:model.state.ps),row=node('div',undefined,'preset-row');
 		const apply=button('',()=>{closeSheet();change({ps:Number(id),...(preset.playlist?{on:true}:{})},'Preset applied');},'preset-apply');apply.setAttribute('aria-label','Apply '+title);apply.setAttribute('aria-pressed',String(active));apply.title=title;
-		const badge=node('span',undefined,'preset-symbol');badge.append(icon(preset.playlist?'play':'light'));const copy=node('span',undefined,'preset-copy'),name=node('span',title,'preset-name'),first=preset.seg?.[0];
-		const description=preset.playlist?'Playlist · '+(Array.isArray(preset.playlist.ps)?preset.playlist.ps.length:0)+' looks':model.effects[first?.fx]||'Lighting preset';copy.append(name,node('small',description,'preset-description'));
+		const first=Array.isArray(preset.seg)?preset.seg[0]:preset.seg;
+		const badge=node('span',undefined,'preset-symbol'),copy=node('span',undefined,'preset-copy');
+		const description=[];
+		if(preset.playlist){
+			badge.append(icon('play'));
+			description.push('Playlist',(Array.isArray(preset.playlist.ps)?preset.playlist.ps.length:0)+' looks');
+		}else{
+			if(Number.isInteger(first?.fx)&&model.effects[first.fx]){
+				const art=effectThumb(first.fx,true);
+				if(first.fx===0)art.style.background=Array.isArray(first.col?.[0])?colorHex(first.col[0]):'var(--stage)';
+				badge.append(art);description.push(model.effects[first.fx]);
+			}else badge.append(icon('light'));
+			// Color-derived and default palettes depend on other segment state.
+			if(Number.isInteger(first?.pal)&&first.pal>5&&model.palettes[first.pal]){
+				badge.style.setProperty('--sample',paletteGradient(first.pal));
+				if(!description.includes(model.palettes[first.pal]))description.push(model.palettes[first.pal]);
+			}
+			if(Number.isInteger(preset.bri))description.push(percent(preset.bri));
+		}
+		copy.append(node('span',title,'preset-name'),node('small',description.join(' · ')||'Lighting preset','preset-description'));
 		const mark=node('span',active?'✓':'','preset-current');mark.setAttribute('aria-hidden','true');apply.append(badge,copy,mark);
 		const edit=button('',()=>{remember('edit-'+id);editPreset(Number(id),!!preset.playlist);},'preset-edit icon-button');edit.append(icon('adjust'));edit.setAttribute('aria-label','Edit '+title);edit.title='Edit '+title;edit.dataset.returnKey='edit-'+id;row.append(apply,edit);list.append(row);
 	}
 	if(!entries.length){const empty=node('div',undefined,'empty-state');empty.append(icon('presets'),node('p','Your first look starts here'),note('Save the current lighting to return to it later.'));list.append(empty);}
 	if(Number.isInteger(model.state.pl)&&model.state.pl>=0){const playing=node('div',undefined,'playlist-playing'),stop=button('Stop',async()=>{if(stop.disabled)return;stop.disabled=true;try{await send({playlist:{}},'Playlist stopped');if(ui('sheet').open&&sheetVersion===version)presetSheet();}catch(error){showError(error,sheetVersion===version);}finally{if(stop.isConnected)stop.disabled=false;}});playing.append(node('span','Playlist playing'),stop);body.append(playing);}
-	const refresh=button('Refresh',async()=>{if(refresh.disabled)return;refresh.disabled=true;const bookmark=body.scrollTop;try{await loadPresets();if(ui('sheet').open&&sheetVersion===version){presetBookmark={scroll:bookmark,key:'refresh'};presetSheet();}}catch(error){if(ui('sheet').open&&sheetVersion===version)showError(error);}finally{if(refresh.isConnected)refresh.disabled=false;}},'library-refresh');refresh.prepend(icon('refresh'));refresh.dataset.returnKey='refresh';body.append(refresh);
+	const refresh=button('Refresh',async()=>{if(refresh.disabled)return;refresh.disabled=true;const bookmark=body.scrollTop;try{await loadPresets();if(ui('sheet').open&&sheetVersion===version){presetBookmark={scroll:bookmark,key:'refresh'};presetSheet();}}catch(error){if(ui('sheet').open&&sheetVersion===version)showError(error);}finally{if(refresh.isConnected)refresh.disabled=false;}},'library-refresh');refresh.prepend(icon('refresh'));refresh.dataset.returnKey='refresh';context.append(refresh);
 	const save=button('Save look',()=>{remember('save');editPreset();},'primary'),playlist=button('New playlist',()=>{remember('playlist');editPreset(null,true);});save.prepend(icon('plus'));save.dataset.returnKey='save';save.setAttribute('aria-label','Save current look');playlist.dataset.returnKey='playlist';sheetActions(save,playlist);
 	const bookmark=presetBookmark;if(bookmark)requestAnimationFrame(()=>{if(!ui('sheet').open||sheetVersion!==version)return;window.focusSheetItem(ui('sheet').querySelector('[data-return-key="'+bookmark.key+'"]'));});
 }
@@ -286,6 +438,13 @@ async function openPresets(save) {
 async function confirmPreset(id,expected,fields) {const matches=(actual,expected)=>Array.isArray(expected)?Array.isArray(actual)&&expected.every((value,index)=>matches(actual[index],value)):expected&&typeof expected==='object'?Object.entries(expected).every(([key,value])=>matches(actual?.[key],value)):typeof expected==='boolean'&&(actual===0||actual===1)?Boolean(actual)===expected:actual===expected;for(let attempt=0;attempt<20;attempt++){await wait(200);await loadPresets();if(expected===null?!model.presets[id]:model.presets[id]?.n===expected&&(!fields||matches(model.presets[id],fields)))return;}throw new Error('Preset file did not confirm the change');}
 function editPreset(id,playlist=false) {
 	const existing=id?model.presets[id]:null;const body=openSheet(playlist?'Playlist':id?'Edit preset':'Save current look',presetSheet);body.classList.add('preset-editor');const editorVersion=sheetVersion;let saving=false;
+	if(!playlist&&!existing){
+		const first=segment(),scene=node('div',undefined,'look-preview');
+		const summary=node('span'),effect=model.effects[first?.fx];
+		summary.append(node('strong',nameOf(first)),node('span',(effect?effect+' · ':'')+percent(model.state.bri)));
+		scene.append(effectThumb(first?.fx),summary);
+		body.append(scene);
+	}
 	const used=new Set(presetEntries().map(([id])=>Number(id)));let free=1;while(used.has(free)&&free<250)free++;
 	const number=input('number',id||free,1,250),name=input('text',existing?.n||'');name.maxLength=32;const quick=input('text',existing?.ql||'');quick.maxLength=2;const includeBrightness=checkbox('Include brightness',true),bounds=checkbox('Include segment bounds',true),selected=checkbox('Selected segments only',false),boot=checkbox('Use as startup preset',false);
 	name.placeholder=playlist?'Evening sequence':'Evening lights';body.append(label('Name',name));const options=disclosure('More options',label('Preset ID',number),label('Quick-load label (optional)',quick));
@@ -457,7 +616,11 @@ function nativeSheet(title,path) {
 // Group native destinations into bounded settings lists with original category icons.
 function settingsSheet() {
 	const body=openSheet('Settings',null,{anchor:ui('settings-button'),kind:'settings'});body.classList.add('settings-body');const version=sheetVersion,bookmark=settingsBookmark;
-	for(const [name,indices,symbol] of [['Lighting',[0,4,10],'light'],['Connections',[1,2,3],'wireless'],['System',[5,6,7,8,9,11],'settings']]){const group=node('section',undefined,'settings-group'),heading=node('h3'),badge=node('span',undefined,'settings-category'),list=node('div',undefined,'settings-list');badge.dataset.category=name;badge.append(icon(symbol));heading.append(badge,node('span',name));group.append(heading,list);
+	for(const [name,indices,symbol] of [['Lighting',[0,4,10],'light'],['Connections',[1,2,3],'wireless'],['System',[5,6,7,8,9,11],'settings']]){const group=node('section',undefined,'settings-group'),heading=node('h3'),badge=node('span',undefined,'settings-category'),list=node('div',undefined,'settings-list');badge.dataset.category=name;badge.append(icon(symbol));heading.append(badge,node('span',name));
+		const info=model.info,count=info?.canvas?.physicalCount||info?.leds?.count;
+		const value=name==='Lighting'?count&&count+' LEDs':name==='Connections'?info?.wifi?.signal!=null&&info.wifi.signal+'% Wi-Fi':info?.ver&&'v'+info.ver;
+		if(value)heading.append(node('small',value));
+		group.append(heading,list);
 		for(const index of indices){const [title,path]=settingsPages[index];if(path==='/settings/2D'&&!model.info?.leds?.matrix&&!model.state?.canvas)continue;const item=button('',()=>{settingsBookmark={scroll:body.scrollTop,path};nativeSheet(title,path);},'menu-row settings-row');item.dataset.path=path;item.append(node('span',title,'item-name'),icon('chevron','chevron'));list.append(item);}
 		if(name==='System')for(const [title,path,action] of [['Advanced JSON command','json',jsonSheet],['Classic WLED controls','/?native=1',()=>nativeSheet('WLED controls','/?native=1')]]){const item=button('',()=>{settingsBookmark={scroll:body.scrollTop,path};action();},'menu-row settings-row');item.dataset.path=path;item.append(node('span',title,'item-name'),icon('chevron','chevron'));list.append(item);}body.append(group);
 	}
@@ -465,7 +628,21 @@ function settingsSheet() {
 }
 ui('settings-button').onclick=()=>{settingsBookmark=null;settingsSheet();};
 function jsonSheet(){const body=openSheet('JSON state command',settingsSheet),value=node('textarea');value.value=JSON.stringify({seg:[{id:segment()?.id??0}]},null,2);body.append(note('Send a standard WLED JSON state command. The controller validates it; the latest state is read back after acknowledgment.'),label('Command',value),button('Apply',async()=>{try{const command=JSON.parse(value.value);if(!command||Array.isArray(command)||typeof command!=='object')throw new Error('Enter a JSON object');await send(command,'Command acknowledged',undefined,false);closeSheet();}catch(error){showError(error);}},'primary'));}
-ui('info-button').onclick=()=>{const body=openSheet('About this controller'),info=model.info;if(!info){body.append(note('Controller information is unavailable while offline.'));return;}const dl=node('dl');for(const [title,value] of [['Name',info.name],['Firmware',info.ver],['Build',info.vid],['Architecture',info.arch],['LEDs',info.canvas?.physicalCount||info.leds?.count],['Uptime',`${Math.floor((info.uptime||0)/60)} min`],['Free heap',`${info.freeheap??'—'} bytes`],['Wi-Fi',`${info.wifi?.signal??'—'}%`],['IP',info.ip||location.hostname],['MAC',info.mac],['FPS',info.leds?.fps??info.fps]]){dl.append(node('dt',title),node('dd',String(value??'—')));}body.append(dl,note(info.simulated?'This is a local simulator. No hardware is connected.':'Scene frames are controller readback; visual brightness can be boosted in this browser.'));};
+ui('info-button').onclick=()=>{
+	const body=openSheet('About this controller',null,{kind:'info'}),info=model.info;
+	if(!info){body.append(note('Controller information is unavailable while offline.'));return;}
+	const device=node('div',undefined,'device-readout');
+	device.append(node('strong',info.name||'WLED'),node('span',info.arch),node('span',info.simulated?'Simulator':'WLED'));
+	const metrics=node('div',undefined,'device-metrics');
+	for(const [label,value] of [['LEDs',info.canvas?.physicalCount||info.leds?.count],['FPS',info.leds?.fps??info.fps],['Wi-Fi',info.wifi?.signal!=null?info.wifi.signal+'%':null]]){
+		const metric=node('span');metric.append(node('strong',value??'—'),node('small',label));metrics.append(metric);
+	}
+	const dl=node('dl');
+	for(const [title,value] of [['Firmware',info.ver],['Build',info.vid],['Uptime',Math.floor((info.uptime||0)/60)+' min'],['Free heap',(info.freeheap??'—')+' bytes'],['IP',info.ip||location.hostname],['MAC',info.mac]]){
+		dl.append(node('dt',title),node('dd',String(value??'—')));
+	}
+	body.append(device,metrics,dl,note(info.simulated?'This is a local simulator. No hardware is connected.':'Scene frames come from the controller. Preview boost affects this browser only.'));
+};
 // Draw bounded L1/L2 data, saved geometry and sampled paths. Realtime ownership hides stale scene frames.
 function frameColor(x,y,boost=1) {const frame=model.frame;if(!frame)return [0,0,0];const px=clamp(x,0,1)*(frame.width-1),py=clamp(y,0,1)*(frame.height-1),x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(frame.width-1,x0+1),y1=Math.min(frame.height-1,y0+1),dx=px-x0,dy=py-y0;return [0,1,2].map(channel=>Math.min(255,Math.round(((frame.data[(y0*frame.width+x0)*3+channel]*(1-dx)+frame.data[(y0*frame.width+x1)*3+channel]*dx)*(1-dy)+(frame.data[(y1*frame.width+x0)*3+channel]*(1-dx)+frame.data[(y1*frame.width+x1)*3+channel]*dx)*dy)*boost)));}
 // Construct rounded canvas geometry without requiring newer Canvas roundRect support.
@@ -493,6 +670,14 @@ function drawStripSamples(layout,visible,boost) {
 			ctx.fillRect(i,0,1,1);
 		}
 	}
+	if(ui('sheet').open&&ui('sheet').dataset.kind==='target'){
+		for(const sample of ui('sheet-body').querySelectorAll('.target-sample')){
+			const source=ui('strip-dock').querySelector('[data-segment="'+sample.dataset.segment+'"] .strip-sample');
+			const ctx=sample.getContext('2d');
+			ctx.clearRect(0,0,sample.width,1);
+			if(source)ctx.drawImage(source,0,0);
+		}
+	}
 	if(ui('workspace').dataset.mode==='tune'&&!ui('samples').hidden){
 		for(let i=0;i<items.length;i++){
 			const ctx=ui('samples').children[i].lastChild.getContext('2d');
@@ -515,6 +700,17 @@ function draw() {
 	const canvas=ui('scene'),pixelRatio=Math.min(2,window.devicePixelRatio||1),width=Math.max(1,Math.round(canvas.clientWidth*pixelRatio)),height=Math.max(1,Math.round(canvas.clientHeight*pixelRatio));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}const ctx=canvas.getContext('2d'),bounds=sceneGeometry(),w=bounds.width,h=bounds.height;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(bounds.x,bounds.y);const s=model.state,layout=model.draft||s?.canvas;const realtime=!!s?.canvas?.realtime||!!model.info?.live;
 	const frameFresh=model.frame&&Date.now()-model.lastFrame<4000,visible=frameFresh&&!realtime&&model.online,boost=ui('boost').checked?Math.min(32,255/Math.max(1,s?.bri||255)):1;
 	drawStripSamples(layout,visible,boost);
+	if(ui('workspace').dataset.mode==='menu'){
+		const dots=ui('menu-matrix').getContext('2d');
+		dots.fillStyle='#212324';
+		dots.fillRect(0,0,8,8);
+		if(visible)for(let i=0;i<64;i++){
+			const x=i%8,y=Math.floor(i/8);
+			const rgb=model.frame.height===1?frameColor(i/63,0,boost):frameColor(x/7,y/7,boost);
+			dots.fillStyle='rgb('+rgb.join(',')+')';
+			dots.fillRect(x,y,1,1);
+		}
+	}
 	const rig=model.view==='room'&&officeRig(layout);
 	if(rig){
 		ctx.restore();

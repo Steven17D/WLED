@@ -5,97 +5,215 @@
 function createInstrument(){
 	const space=ui('workspace'),home=ui('instrument'),surface=ui('surface');
 	const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-	const curve='cubic-bezier(.77,0,.175,1)';
-	const trail=[];
-	let transition,changing=false;
-	function show(mode,origin,kind,returning=false,instant=false){
-		const previous=space.dataset.mode,play=mode==='play';
-		if(model.editing||previous===mode||changing)return;
-		if(!returning)trail.push({previous,origin});
-		const apply=()=>{
-			space.dataset.mode=mode;
-			home.inert=!play;
-			ui('return').setAttribute('aria-label',mode==='preview'?'Back to device menu':'Return to controls');
-			surface.hidden=play;
-			// The room is one live canvas. Move it between the four views
-			// rather than opening another frame subscription.
-			const mount={play:'monitor',menu:'menu-monitor',preview:'viewer',tune:'tune-monitor'}[mode];
-			if(mount&&!ui(mount).querySelector('.artboard')){
-				ui(mount).append(document.querySelector('.artboard'));
-				draw();
-			}
-			if(mode==='library')studio.open(kind);
-			if(mode==='tune')tunePage(0);
-			if(returning)origin.focus({preventScroll:true});
-			else if(!surface.contains(document.activeElement))ui('return').focus({preventScroll:true});
-		};
-		if(transition){
-			transition.skipTransition();
-			clearNames();
-			transition=null;
+	const ease='cubic-bezier(.32,.72,0,1)',quick='cubic-bezier(.23,1,.32,1)';
+	const trail=[],room=document.querySelector('.artboard');
+	const mounts={play:'monitor',menu:'menu-monitor',preview:'viewer',tune:'tune-monitor'};
+	let trip;
+	function setMode(mode,origin,kind,returning){
+		const play=mode==='play';
+		space.dataset.mode=mode;
+		home.inert=!play;
+		ui('return').setAttribute('aria-label',mode==='preview'?'Back to device menu':'Return to controls');
+		surface.hidden=play;
+		if(mounts[mode]&&room.parentNode!==ui(mounts[mode])){
+			ui(mounts[mode]).append(room);
+			draw();
 		}
-		if(instant||reduced.matches){apply();return;}
-		if(!document.startViewTransition){
-			const bounds=(returning?surface:origin).getBoundingClientRect();
-			apply();
-			if(returning)depart(surface,origin,bounds);
-			else sheetMove(surface,bounds,false);
-			return;
-		}
-		// Move the shape and its instruments separately. The two small dial
-		// indicators become the real range controls without stretching the labels.
-		const start=returning?surface:origin,end=returning?origin:surface;
-		document.documentElement.classList.toggle('returning',returning);
-		function nameElements(area,expanded){
-			const device=origin.id==='menu-button';
-			if(device){
-				const keys=expanded?['presets-button','settings-button','quick-save','info-button']:['effect-button','palette-button','paint','tune'];
-				keys.forEach((id,i)=>ui(id).style.viewTransitionName='key-'+i);
-				ui(expanded?'return':'menu-button').style.viewTransitionName='handle';
-			}else area.style.viewTransitionName='instrument';
-			if(device||origin.id==='preview-button'||origin.id==='tune'){
-				document.querySelector('.artboard').style.viewTransitionName='room';
-			}
-			let selectors=[];
-			if(origin.id==='paint')selectors=[expanded?'#hue-strip':'.pigment'];
-			if(origin.id==='effect-button'||origin.id==='palette-button')selectors=[expanded?'.result.current':'.thumbnail'];
-			if(origin.id==='tune')selectors=expanded?['.dial:nth-of-type(1) .dial-face','.dial:nth-of-type(2) .dial-face']:['i:first-child','i:last-child'];
-			selectors.forEach((selector,i)=>{
-				const part=area.querySelector(selector);
-				if(part)part.style.viewTransitionName='axis-'+i;
-			});
-		}
-		nameElements(start,returning);
-		changing=true;
-		const move=document.startViewTransition(()=>{
-			clearNames();
-			apply();
-			nameElements(end,!returning);
-			changing=false;
-		});
-		transition=move;
-		move.finished.finally(()=>{
-			if(transition===move){clearNames();transition=null;changing=false;}
-		});
+		if(mode==='library')studio.open(kind);
+		if(mode==='tune')tunePage(0);
+		if(mode==='menu')refreshMenu();
+		if(returning)origin.focus({preventScroll:true});
+		else if(!surface.contains(document.activeElement))ui('return').focus({preventScroll:true});
 	}
-	function clearNames(){
-		for(const element of space.querySelectorAll('[style*="view-transition-name"]'))element.style.viewTransitionName='';
+
+	// Animate the working elements. Shared parts travel between their measured
+	// centers at a uniform scale, so a circle stays round and text never warps.
+	function compose(mode,origin){
+		const moves=[],paired=new Set();
+		const box=element=>element.getBoundingClientRect();
+		function add(el,frames){
+			if(el)moves.push([el,frames]);
+		}
+		function pair(source,dest,reference=dest){
+			if(!source||!dest)return;
+			const a=box(source),b=box(dest);
+			if(!a.width||!b.width)return;
+			const x=a.left-b.left+(a.width-b.width)/2,y=a.top-b.top+(a.height-b.height)/2;
+			const size=box(reference);
+			const zoom=Math.min(a.width/size.width,a.height/size.height);
+			add(dest,[{transform:'translate('+x+'px,'+y+'px) scale('+zoom+')',easing:ease},{transform:'none'}]);
+			paired.add(dest);
+		}
+		function enter(el,x=0,y=14,offset=.1){
+			if(!el||paired.has(el))return;
+			const start={opacity:0,transform:'translate('+x+'px,'+y+'px)'};
+			add(el,[start,{...start,offset,easing:quick},{opacity:1,transform:'none'}]);
+		}
+		function exit(el,x=0,y=0){
+			const end={opacity:0,translate:x+'px '+y+'px'};
+			add(el,[{opacity:1,translate:'0 0',easing:ease},{...end,offset:.75},end]);
+		}
+		const device=mode==='menu',preview=mode==='preview';
+		const underneath=preview?ui('commands'):home;
+		const petals=underneath.querySelectorAll('.petal');
+		for(const petal of petals){
+			const rect=box(petal);
+			exit(petal,rect.left<innerWidth/4?-28:28,rect.top<innerHeight/4?-22:22);
+		}
+		exit(preview?ui('menu-disc'):ui('hub'));
+		enter(ui('return'),-10,0,.24);
+		if(mounts[mode])pair(ui(preview?'menu-monitor':'monitor'),room);
+		if(device){
+			add(ui('menu-plate'),[{opacity:0},{opacity:1}]);
+			for(const petal of ui('commands').querySelectorAll('.petal')){
+				const rect=box(petal);
+				enter(petal,rect.left<innerWidth/4?26:-26,rect.top<innerHeight/4?22:-22,.12);
+			}
+			// Keep the canvas independent of the fading inner dial furniture.
+			enter(ui('menu-name'),0,12,.25);
+			enter(ui('led-total'),0,12,.32);
+			enter(ui('preview-button'),0,-10);
+		}else if(preview){
+			for(const el of surface.querySelectorAll('.stage-toolbar,.strip-rail,.stage-caption'))enter(el);
+		}else if(mode==='color'){
+			pair(origin.querySelector('.pigment'),ui('hue-strip'));
+			const plane=ui('color-plane');
+			pair(origin.querySelector('.pigment'),plane,ui('hue-strip'));
+			add(ui('lens-fill'),[{opacity:1},{opacity:1,offset:.2},{opacity:0,offset:.7},{opacity:0}]);
+			add(plane,[{opacity:0},{opacity:0,offset:.18},{opacity:1,offset:.62},{opacity:1}]);
+			for(const reading of ui('hue-strip').querySelectorAll('span')){
+				add(reading,[{opacity:0},{opacity:0,offset:.63},{opacity:1}]);
+			}
+			for(const el of surface.querySelectorAll('.color-controls > :not(#color-editor),#color-swatches'))enter(el,0,18,.18);
+		}else if(mode==='tune'){
+			const dials=bank.querySelectorAll('.dial:not([hidden]) .dial-face');
+			dials.forEach((dial,i)=>pair(marks[i],dial));
+			for(const el of surface.querySelectorAll('#samples,.tune-bank > :not(#parameters),.dial-label,.dial output,.check-row'))enter(el);
+		}else if(mode==='library'){
+			const current=ui('results').querySelector('.current');
+			const a=box(origin);
+			const x=(a.left+a.width/2-innerWidth/2)*.12,y=(a.top+a.height/2-innerHeight/2)*.12;
+			enter(surface.querySelector('.catalogue-head'),0,-14);
+			for(const row of ui('results').children){
+				if(row===current){
+					// The selected tile leads the rest of the collection.
+					const b=box(row);
+					const dx=(a.left+a.width/2-b.left-b.width/2)*.52;
+					const dy=(a.top+a.height/2-b.top-b.height/2)*.52;
+					add(row,[{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(1.14)',easing:ease},{opacity:1,transform:'none'}]);
+				}else enter(row,x,y,.18);
+			}
+		}
+		return moves;
+	}
+
+	// Each track shares the same clock, including any delay. A quick Back
+	// reverses from the current frame instead of restarting at the far end.
+	function finish(){
+		if(!trip)return;
+		pull=null;
+		const {animations,returning}=trip;
+		trip=null;
+		for(const animation of animations)animation.cancel();
+		delete space.dataset.travel;
+		if(returning){
+			const from=trail.pop();
+			setMode(from.previous,from.origin,null,true);
+		}
+	}
+	function move(mode,origin,returning,scrub=false){
+		space.dataset.travel=mode;
+		const animations=compose(mode,origin).map(([element,frames])=>{
+			// A new return decelerates into the small controls. Only an
+			// interruption reverses a running timeline. A drag follows distance.
+			if(returning&&!scrub){
+				frames=frames.reverse().map(({offset,easing,...values},i)=>{
+					const time=offset===undefined?Number(i>0):1-offset;
+					return {...values,offset:time,easing:ease};
+				});
+			}
+			if(scrub)for(const frame of frames)frame.easing='linear';
+			const animation=element.animate(frames,{duration:290,fill:'both'});
+			if(scrub){animation.pause();animation.currentTime=290;}
+			return animation;
+		});
+		trip={animations,returning};
+		animations[0].onfinish=()=>{if(trip?.animations===animations)finish();};
+	}
+	function show(mode,origin,kind,instant=false){
+		if(model.editing)return;
+		finish();
+		const previous=space.dataset.mode;
+		if(previous===mode||!origin.getClientRects().length)return;
+		trail.push({previous,origin});
+		setMode(mode,origin,kind,false);
+		if(!instant&&!reduced.matches&&space.animate)move(mode,origin,false);
 	}
 	function back(instant=false){
 		if(model.editing){
 			ui('layout-editbar')?.querySelector('[data-action=discard]')?.focus();
 			return;
 		}
-		if(changing||!trail.length)return;
-		const {previous,origin}=trail.pop();
-		show(previous,origin,null,true,instant);
+		if(!trail.length)return;
+		if(instant||reduced.matches||!space.animate){
+			if(trip?.returning){finish();return;}
+			finish();
+			const from=trail.pop();
+			setMode(from.previous,from.origin,null,true);
+		}else if(trip){
+			if(trip.returning)return;
+			trip.returning=true;
+			for(const animation of trip.animations)animation.reverse();
+		}else move(space.dataset.mode,trail.at(-1).origin,true);
 	}
+	window.addEventListener('resize',finish);
+	reduced.addEventListener('change',finish);
 	for(const [id,mode,kind] of [['effect-button','library','fx'],['palette-button','library','pal'],['paint','color'],['tune','tune'],['menu-button','menu']]){
 		const trigger=ui(id);
-		trigger.onclick=event=>show(mode,trigger,kind,false,event.detail===0);
+		trigger.onclick=event=>show(mode,trigger,kind,event.detail===0);
 	}
-	ui('preview-button').onclick=event=>show('preview',ui('preview-button'),null,false,event.detail===0);
-	ui('return').onclick=event=>back(event.detail===0);
+	ui('preview-button').onclick=event=>show('preview',ui('preview-button'),null,event.detail===0);
+	// The return handle can also scrub the same sequence. Releasing a short
+	// pull settles back into the editor. Pointer cancellation never navigates.
+	const handle=ui('return');
+	let pull,dragged=false;
+	handle.onpointerdown=event=>{
+		dragged=false;
+		if(event.button!==0||!event.isPrimary||trip?.returning||model.editing||!trail.length||reduced.matches||!space.animate)return;
+		pull={x:event.clientX,y:event.clientY,id:event.pointerId};
+		handle.setPointerCapture(event.pointerId);
+	};
+	handle.onpointermove=event=>{
+		if(event.pointerId!==pull?.id)return;
+		const distance=Math.hypot(event.clientX-pull.x,event.clientY-pull.y);
+		if(!dragged&&distance<8)return;
+		if(!dragged){
+			dragged=true;
+			if(!trip)move(space.dataset.mode,trail.at(-1).origin,true,true);
+			pull.start=trip.animations[0].currentTime;
+			for(const animation of trip.animations)animation.pause();
+		}
+		if(!trip)return;
+		pull.progress=clamp((distance-8)/Math.min(240,innerWidth*.44),0,1);
+		for(const animation of trip.animations)animation.currentTime=Math.max(.01,pull.start*(1-pull.progress));
+	};
+	function drop(event){
+		if(event.pointerId!==pull?.id)return;
+		const commit=event.type==='pointerup'&&pull.progress>.34;
+		pull=null;
+		if(!trip||!dragged)return;
+		trip.returning=commit;
+		if(commit&&trip.animations[0].currentTime<1){finish();return;}
+		for(const animation of trip.animations){
+			animation.playbackRate=commit?-1:1;
+			animation.play();
+		}
+	}
+	handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=drop;
+	handle.onclick=event=>{
+		if(!dragged||!event.detail)back(event.detail===0);
+		dragged=false;
+	};
 	ui('catalogue').addEventListener('catalogue-applied',event=>{
 		if(space.dataset.mode!=='library')return;
 		if(trail.at(-1)?.previous==='play')trail.at(-1).origin=ui(event.detail.kind==='fx'?'effect-button':'palette-button');
@@ -106,27 +224,71 @@ function createInstrument(){
 			event.preventDefault();back(true);
 		}
 	});
-	// Modal sheets must be available synchronously to callers building forms.
-	// Animate their real bounds, leaving native dialog focus management intact.
-	function sheetMove(panel,origin,reverse){
-		if(reduced.matches||!origin||!panel.animate)return;
-		const a=origin.getBoundingClientRect?.()||origin,b=panel.getBoundingClientRect();
-		if(!a.width||!b.width)return;
-		const dx=a.left-b.left+(a.width-b.width)/2,dy=a.top-b.top+(a.height-b.height)/2;
-		const small={transform:'translate('+dx+'px,'+dy+'px) scale('+a.width/b.width+','+a.height/b.height+')',opacity:.2,borderRadius:'50%'};
-		const large={transform:'none',opacity:1,borderRadius:'24px'};
-		return panel.animate(reverse?[large,small]:[small,large],{duration:240,easing:curve});
+	// Native dialogs own focus, validation and Escape. Keep their contents in
+	// place until dismissal finishes, including interrupted open/close pairs.
+	let panelMotion,pointer=false;
+	document.addEventListener('pointerdown',()=>pointer=true,true);
+	document.addEventListener('keydown',()=>pointer=false,true);
+	const dialog=ui('sheet'),grip=dialog.querySelector('.sheet-header');
+	let slide;
+	grip.onpointerdown=event=>{
+		if(!event.isPrimary||event.button!==0||event.target.closest('button')||reduced.matches||!dialog.animate)return;
+		// Only navigation lists support pull-to-dismiss. Don't accidentally
+		// discard unsaved input, a native form or a layout draft.
+		if(!['target','settings','advanced','presets','info'].includes(dialog.dataset.kind))return;
+		slide={id:event.pointerId,y:event.clientY,distance:0};
+		grip.setPointerCapture(event.pointerId);
+	};
+	grip.onpointermove=event=>{
+		if(event.pointerId!==slide?.id)return;
+		slide.distance=Math.max(0,event.clientY-slide.y);
+		if(slide.distance<4&&!dialog.style.translate)return;
+		dialog.style.translate='0 '+Math.min(slide.distance*.85,170)+'px';
+	};
+	function settle(event){
+		if(event.pointerId!==slide?.id)return;
+		const commit=event.type==='pointerup'&&slide.distance>Math.min(88,dialog.offsetHeight*.25);
+		const distance=dialog.style.translate;
+		slide=null;
+		if(commit){closeSheet();return;}
+		dialog.style.translate='';
+		if(distance)dialog.animate([{translate:distance},{translate:'0 0'}],{duration:210,easing:quick});
 	}
-	function arrive(dialog,origin){
-		requestAnimationFrame(()=>{if(dialog.open)sheetMove(dialog,origin,false);});
+	grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=settle;
+	function cancelPanel(){
+		panelMotion?.cancel();
+		panelMotion=null;
+		slide=null;
 	}
-	function depart(dialog,origin,bounds){
-		if(reduced.matches||!origin)return;
-		const rect=bounds||dialog.getBoundingClientRect(),shell=node('div',undefined,'closing-sheet');
-		Object.assign(shell.style,{left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',height:rect.height+'px'});
-		document.body.append(shell);
-		const move=sheetMove(shell,origin,true);
-		if(move)move.finished.finally(()=>shell.remove());else shell.remove();
+	function offset(dialog,origin){
+		const a=origin?.getBoundingClientRect(),b=dialog.getBoundingClientRect();
+		const x=a?.width?(a.left+a.width/2-b.left-b.width/2)*.14:0;
+		const y=a?.width?(a.top+a.height/2-b.top-b.height/2)*.14:26;
+		return 'translate('+clamp(x,-48,48)+'px,'+clamp(y,-48,48)+'px) scale(.95)';
+	}
+	function arrive(dialog,origin,inside,back){
+		finish();
+		dialog.style.translate='';
+		if(!pointer||reduced.matches||!dialog.animate)return;
+		if(inside){
+			const content=ui('sheet-body');
+			content.animate([{opacity:.25,transform:'translateX('+(back?-22:22)+'px)'},{opacity:1,transform:'none'}],{duration:180,easing:quick});
+			return;
+		}
+		cancelPanel();
+		panelMotion=dialog.animate([{transform:offset(dialog,origin),opacity:0},{transform:'none',opacity:1}],{duration:210,easing:quick});
+	}
+	function depart(dialog,origin,done,instant){
+		if(instant||!pointer||reduced.matches||!dialog.animate){
+			cancelPanel();
+			done();
+			return;
+		}
+		const {transform,opacity}=getComputedStyle(dialog);
+		cancelPanel();
+		const destination=dialog.style.translate?'translateY(50px)':offset(dialog,origin);
+		panelMotion=dialog.animate([{transform,opacity},{transform:destination,opacity:0}],{duration:160,easing:ease,fill:'forwards'});
+		panelMotion.onfinish=()=>{cancelPanel();done();};
 	}
 	// The native range remains keyboard operable. Its circular track runs
 	// clockwise from seven o'clock and commits only once on release.
@@ -248,6 +410,16 @@ function createInstrument(){
 		}
 	}
 	tune.onpointerup=tune.onpointercancel=tune.onlostpointercapture=release;
+	function refreshMenu(){
+		const seg=segment();
+		if(!seg)return;
+		const count=model.state.canvas?.physicalCount??model.info?.leds?.count;
+		setText('led-total',count?count+' LEDs':'Controller');
+		setText('menu-chip',model.info?.arch||'WLED');
+		setText('save-source',ui('effect-name').textContent);
+		ui('save-source').title=ui('effect-name').textContent;
+		ui('exposure').replaceChildren(effectThumb(seg.fx));
+	}
 	function sync(seg){
 		const at=Array.from(dock.children).findIndex(item=>item.getAttribute('aria-pressed')==='true');
 		selectPage(target!==seg.id&&at>=0?Math.floor(at/4)*4:first);
@@ -255,13 +427,15 @@ function createInstrument(){
 		meter();tunePage(page);
 		const value=colorHex(seg.col?.[model.color]||[0,0,0]);
 		ui('paint').style.setProperty('--paint',value);
+		ui('lens-fill').style.setProperty('--paint',value);
 		setText('color-readout',value.toUpperCase());
 		setText('current-effect',ui('effect-name').textContent);
 		setText('menu-name',ui('device-name').textContent);
+		if(space.dataset.mode==='menu')refreshMenu();
 		ui('commands').style.setProperty('--spectrum',ui('palette-preview').style.background);
 		ui('paint').style.setProperty('--hue-angle',ui('hue-strip').querySelector('input').value+'deg');
 		miniatures();
 	}
-	return {sync,arrive,depart};
+	return {sync,arrive,depart,cancelPanel};
 }
 // AI: end

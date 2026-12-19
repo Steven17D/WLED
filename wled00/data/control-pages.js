@@ -14,6 +14,7 @@
 	const status=document.createElement('output');
 	status.setAttribute('aria-live','polite');
 	let pages=[],index=0;
+	const motion=matchMedia('(prefers-reduced-motion: no-preference)');
 	const containers=new Set();
 	function step(label,delta){
 		const button=document.createElement('button');
@@ -36,6 +37,7 @@
 
 	function show(page,animate=false){
 		if(!pages[page])return;
+		const direction=Math.sign(page-index);
 		index=page;
 		// Hide empty wrappers too. Otherwise margins from up to 100 playlist
 		// steps still occupy space when their controls are on another page.
@@ -50,10 +52,39 @@
 		previous.setAttribute('aria-disabled',String(index===0));
 		next.setAttribute('aria-disabled',String(index===pages.length-1));
 		status.textContent=(page+1)+' / '+pages.length;
-		if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-			body.animate([{opacity:.35},{opacity:1}],{duration:150,easing:'cubic-bezier(.23,1,.32,1)'});
+		if(animate&&motion.matches&&direction){
+			body.animate([{transform:'translateX('+direction*24+'px)',opacity:.35},{transform:'none',opacity:1}],
+				{duration:180,easing:'cubic-bezier(.23,1,.32,1)'});
 		}
 	}
+
+	// Claim only intentional horizontal gestures. Capturing on the body
+	// prevents the button under a finger from firing at the end of a swipe.
+	let swipe;
+	body.addEventListener('pointerdown',event=>{
+		if(pager.hidden||!event.isPrimary||event.button!==0||event.pointerType==='mouse')return;
+		if(event.target.closest('input,textarea,label,select,summary,[contenteditable]'))return;
+		swipe={id:event.pointerId,x:event.clientX,y:event.clientY,page:index};
+	});
+	body.addEventListener('pointermove',event=>{
+		if(event.pointerId!==swipe?.id||swipe.active)return;
+		const x=Math.abs(event.clientX-swipe.x),y=Math.abs(event.clientY-swipe.y);
+		if(Math.max(x,y)<9)return;
+		if(x<y*1.3){swipe=null;return;}
+		body.setPointerCapture(event.pointerId);
+		swipe.active=true;
+	});
+	function finish(event){
+		if(event.pointerId!==swipe?.id)return;
+		const start=swipe;
+		swipe=null;
+		if(!start.active||event.type!=='pointerup'||pager.hidden||start.page!==index)return;
+		const x=event.clientX-start.x,y=event.clientY-start.y;
+		if(Math.abs(x)>Math.max(40,Math.abs(y)*1.3))show(index-Math.sign(x),true);
+	}
+	body.addEventListener('pointerup',finish);
+	body.addEventListener('pointercancel',finish);
+	body.addEventListener('lostpointercapture',event=>{if(event.target===body)finish(event);});
 
 	function rows(){
 		const groups=[];

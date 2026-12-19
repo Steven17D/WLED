@@ -109,13 +109,6 @@ a generous back target to reverse the motion. Fullscreen scenes, editors
 and libraries each own the available area. Native firmware documents
 keep their original forms. Avoid clipping controls to hide overflow.
 
-## Motion
-
-Use a 280ms shared shape morph between modes, in both directions, and
-a 240ms sheet transition. The motion curve is cubic-bezier(.77,0,.175,1).
-Use the source shape as the expansion origin. Reduce motion to immediate
-changes on request. Never wait on a transition before sending edits.
-
 ## Components
 
 Use a charcoal instrument with a black seam of 6 to 12px and an orange
@@ -141,6 +134,9 @@ short landscape screens. A rectangular overflow check misses this overlap.
 2026-12-19 GPT-6.3 Astra. Keep illumination on the control face. Avoid
 colored halos on the master pointer and power key.
 
+2026-12-19 GPT-6.3 Astra. Avoid shrinking editor readings into the small
+control. Keep the selected pigment visible until the editing plane takes over.
+
 ## Continuous controls
 
 Operate mode. Keep the same live room when moving among the instrument,
@@ -151,3 +147,24 @@ Use concentric graphite grooves on the dials. The color lens opens into
 the full hue ring. The smaller dials accept a drag without changing mode.
 Swipe a library page as a unit. Keep keyboard changes immediate and never
 commit an adjustment until release.
+
+## Movement and depth
+
+Operate mode. Preserve a stable visual reference throughout a change of
+mode. Move the actual knob, lens and canvas along the shortest path to their
+new bounds. Keep labels at natural proportions. Let the four corners part
+to reveal the room and its menus. Use 290ms for a complete change of mode,
+210ms for opening a dialog and 160ms for closing it. Motion begins with
+the gesture and decelerates with cubic-bezier(.32,.72,0,1). Use
+cubic-bezier(.23,1,.32,1) for small responses. Escape, keyboard navigation
+and reduced motion bypass the choreography. The same real controls must
+remain available in every case.
+
+Give inset menus the instrument's graphite finish and inset measurements.
+Derive color from the live frame, real palette stops and saved selections.
+Avoid decorative telemetry or empty shapes in place of the menu on close.
+
+Use 600 weight for inset titles at 1.35–1.8rem and -0.045em tracking,
+and for controller values at 1.2rem and -0.03em tracking. Use 0.94rem
+for control labels, 12px corners for control groups, 14px for previews,
+and 24px for actions. Short landscape screens use 1rem inset titles.
