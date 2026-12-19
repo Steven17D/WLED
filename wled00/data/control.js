@@ -13,11 +13,15 @@ const colorHex = channels => '#'+channels.slice(0,3).map(v=>clamp(v).toString(16
 const segment = () => model.state?.seg.find(item=>item.id===model.target) || model.state?.seg[0];
 const nameOf = item => item?.n || (model.state?.canvas?.enabled && item?.id===model.state.canvas.scene ? 'Scene' : `Segment ${(item?.id??0)+1}`);
 const setText = (id,text) => {ui(id).textContent=text;};
+function setLegend(id,name) {
+	setText(id,name);
+	ui(id).classList.toggle('long',name.length>9);
+}
 const setPressed = (id,value) => ui(id).setAttribute('aria-pressed',String(!!value));
 function node(tag,text,className) {const element=document.createElement(tag);if(text!==undefined)element.textContent=text;if(className)element.className=className;return element;}
 // Original line icons share one sprite; user and controller strings remain text nodes.
 function icon(id,className='') {const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS('http://www.w3.org/2000/svg','use');svg.setAttribute('class','icon '+className);svg.setAttribute('aria-hidden','true');use.setAttribute('href','#icon-'+id);svg.append(use);return svg;}
-// Native disclosures keep optional fields keyboard-accessible inside the one scrolling form.
+// Native disclosures keep optional fields keyboard-accessible on the current form page.
 function disclosure(title,...children) {const details=node('details',undefined,'form-disclosure'),summary=node('summary',title);summary.append(icon('chevron'));details.append(summary,...children);return details;}
 function button(text,action,className) {const element=node('button',text,className);element.type='button';element.onclick=action;return element;}
 function note(text) {return node('p',text,'muted');}
@@ -79,15 +83,16 @@ function clearSheet() {sheetVersion++;if(ui('sheet').sheetAnchor)ui('sheet').she
 function placeSheet(anchor) {const dialog=ui('sheet');if(!anchor){for(const key of ['--sheet-left','--sheet-top','--sheet-width'])dialog.style.removeProperty(key);return;}const rect=anchor.getBoundingClientRect(),width=Math.min(380,innerWidth-32),height=Math.min(dialog.getBoundingClientRect().height||500,innerHeight-32),beside=anchor.closest('.inspector')&&rect.left-width-12>=16,left=clamp(beside?rect.left-width-12:rect.right-width,16,innerWidth-width-16),top=clamp(beside?rect.top-24:rect.bottom+10,16,Math.max(16,innerHeight-height-16));dialog.style.setProperty('--sheet-width',width+'px');dialog.style.setProperty('--sheet-left',left+'px');dialog.style.setProperty('--sheet-top',top+'px');}
 function openSheet(title,back,options={}) {
 	const dialog=ui('sheet'),wasOpen=dialog.open;if(!back&&wasOpen&&dialog.dataset.kind==='advanced')back=advancedSheet;
-	if(!wasOpen)sheetOpener=options.anchor||document.activeElement;
-	clearSheet();const version=sheetVersion;ui('sheet-title').textContent=title;ui('sheet-body').className='sheet-body';dialog.dataset.presentation=options.anchor?'popover':'sheet';dialog.dataset.kind=options.kind||'form';dialog.sheetAnchor=options.anchor||null;if(options.anchor){options.anchor.setAttribute('aria-haspopup','dialog');options.anchor.setAttribute('aria-expanded','true');}placeSheet(options.anchor);ui('sheet-back').hidden=!back;ui('sheet-back').onclick=back||null;if(!wasOpen)dialog.showModal();requestAnimationFrame(()=>{if(!dialog.open||sheetVersion!==version)return;if(dialog.sheetAnchor)placeSheet(dialog.sheetAnchor);if(!dialog.contains(document.activeElement))(dialog.querySelector('.sheet-body input:enabled:not([type=hidden]), .sheet-body select:enabled, .sheet-body button:enabled')||ui('sheet-close')).focus({preventScroll:true});});return ui('sheet-body');
+	if(!wasOpen)sheetOpener=document.activeElement?.matches('button')?document.activeElement:options.anchor;
+	clearSheet();const version=sheetVersion;ui('sheet-title').textContent=title;ui('sheet-body').className='sheet-body';dialog.dataset.presentation='sheet';dialog.dataset.kind=options.kind||'form';dialog.sheetAnchor=options.anchor||null;if(options.anchor){options.anchor.setAttribute('aria-haspopup','dialog');options.anchor.setAttribute('aria-expanded','true');}placeSheet(options.anchor);ui('sheet-back').hidden=!back;ui('sheet-back').onclick=back||null;if(!wasOpen){dialog.showModal();instrument.arrive(dialog,sheetOpener);}requestAnimationFrame(()=>{if(!dialog.open||sheetVersion!==version)return;if(dialog.sheetAnchor)placeSheet(dialog.sheetAnchor);if(!dialog.contains(document.activeElement))(dialog.querySelector('.sheet-body input:enabled:not([type=hidden]), .sheet-body select:enabled, .sheet-body button:enabled')||ui('sheet-close')).focus({preventScroll:true});});return ui('sheet-body');
 }
-// Actions remain reachable while only the form content scrolls.
+// Actions remain reachable on every form page.
 function sheetActions(...actions) {const footer=node('div',undefined,'sheet-actions');footer.append(...actions);ui('sheet').append(footer);return footer;}
 function resumePreview(){transport.resumePreview();}
 function refreshPalettes(){if(model.online)loadPalettes().then(()=>render()).catch(()=>{});}
-function closeSheet() {if(!ui('sheet').open)return;ui('sheet').close();clearSheet();if(sheetOpener?.isConnected&&!sheetOpener.disabled)sheetOpener.focus();}
+function closeSheet(instant=false) {if(!ui('sheet').open)return;if(instant!==true)instrument.depart(ui('sheet'),sheetOpener);ui('sheet').close();clearSheet();if(sheetOpener?.isConnected&&!sheetOpener.disabled)sheetOpener.focus();}
 ui('sheet-close').onclick=closeSheet;
+ui('sheet').oncancel=event=>{event.preventDefault();closeSheet(true);};
 ui('sheet').addEventListener('close',()=>{if(ui('sheet').open)return;clearSheet();if(sheetOpener?.isConnected&&!sheetOpener.disabled)sheetOpener.focus();});
 ui('sheet').addEventListener('click',event=>{if(event.target===ui('sheet')){const rect=ui('sheet').getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeSheet();}});
 // Render gradient stops returned by /json/palx, including live custom colors and default palettes.
@@ -129,7 +134,7 @@ function render() {
 	ui('color').disabled=!(seg.lc&1);ui('hex').disabled=!(seg.lc&1);ui('white-label').hidden=!(seg.lc&2);ui('cct-label').hidden=!(seg.lc&4);
 	value('white',channels[3]||0);setText('white-value',percent(ui('white').value));value('cct',seg.cct??127);setText('cct-value',percent(seg.cct??127));
 	ui('color-slots').querySelectorAll('button').forEach((item,index)=>{item.style.backgroundColor=colorHex(seg.col?.[index]||[0,0,0]);item.setAttribute('aria-pressed',String(index===model.color));});
-	setText('effect-name',model.effects[seg.fx]||`Effect ${seg.fx}`);setText('palette-name',model.palettes[seg.pal]||`Custom palette ${seg.pal}`);
+	setLegend('effect-name',model.effects[seg.fx]||`Effect ${seg.fx}`);setLegend('palette-name',model.palettes[seg.pal]||`Custom palette ${seg.pal}`);
 	ui('effect-preview').replaceWith(Object.assign(effectThumb(seg.fx),{id:'effect-preview'}));ui('palette-preview').replaceWith(Object.assign(paletteThumb(seg.pal),{id:'palette-preview'}));
 	ui('palette-button').disabled=!model.palettes.length||!(seg.lc&1);renderParameters(seg);
 	ui('follow-scene-button').hidden=!s.canvas?.enabled||seg.id===s.canvas.scene||seg.fx===s.canvas.sliceFx;
@@ -139,6 +144,7 @@ function render() {
 	const strips=s.canvas?.strips||s.seg.map(item=>({name:nameOf(item),segment:item.id,len:item.len||item.stop-item.start}));
 	renderStrips(strips);
 	studio.sync();
+	instrument.sync(seg);
 	for(const control of document.querySelectorAll('input[type=range]'))rangeProgress(control);
 	setText('scene-caption',s.canvas?.enabled?`${s.canvas.width} × ${s.canvas.height} · ${s.canvas.physicalCount} physical LEDs`:`${model.info?.leds?.count??0} LEDs · controller preview`);
 	connection(model.online);
@@ -245,7 +251,7 @@ function presetSheet() {
 	if(Number.isInteger(model.state.pl)&&model.state.pl>=0){const playing=node('div',undefined,'playlist-playing'),stop=button('Stop',async()=>{if(stop.disabled)return;stop.disabled=true;try{await send({playlist:{}},'Playlist stopped');if(ui('sheet').open&&sheetVersion===version)presetSheet();}catch(error){showError(error,sheetVersion===version);}finally{if(stop.isConnected)stop.disabled=false;}});playing.append(node('span','Playlist playing'),stop);body.append(playing);}
 	const refresh=button('Refresh',async()=>{if(refresh.disabled)return;refresh.disabled=true;const bookmark=body.scrollTop;try{await loadPresets();if(ui('sheet').open&&sheetVersion===version){presetBookmark={scroll:bookmark,key:'refresh'};presetSheet();}}catch(error){if(ui('sheet').open&&sheetVersion===version)showError(error);}finally{if(refresh.isConnected)refresh.disabled=false;}},'library-refresh');refresh.prepend(icon('refresh'));refresh.dataset.returnKey='refresh';body.append(refresh);
 	const save=button('Save look',()=>{remember('save');editPreset();},'primary'),playlist=button('New playlist',()=>{remember('playlist');editPreset(null,true);});save.prepend(icon('plus'));save.dataset.returnKey='save';save.setAttribute('aria-label','Save current look');playlist.dataset.returnKey='playlist';sheetActions(save,playlist);
-	const bookmark=presetBookmark;if(bookmark)requestAnimationFrame(()=>{if(!ui('sheet').open||sheetVersion!==version)return;body.scrollTop=bookmark.scroll;ui('sheet').querySelector('[data-return-key="'+bookmark.key+'"]')?.focus({preventScroll:true});});
+	const bookmark=presetBookmark;if(bookmark)requestAnimationFrame(()=>{if(!ui('sheet').open||sheetVersion!==version)return;window.focusSheetItem(ui('sheet').querySelector('[data-return-key="'+bookmark.key+'"]'));});
 }
 // A completed or failed library request belongs only to the loading view that started it.
 ui('presets-button').onclick=()=>openPresets(false);
@@ -298,14 +304,14 @@ function playlistEditor(body,stored,id) {
 		const heading=node('div',undefined,'playlist-step-heading'),actions=node('div',undefined,'step-actions');heading.append(node('span','Look '+(index+1),'step-title'),actions);
 		for(const [direction,disabled,offset] of [['up',index===0,-1],['down',index===rows.length-1,1]]){const move=button('',()=>{[rows[index+offset],rows[index]]=[rows[index],rows[index+offset]];renderRows(index+offset,direction);},'icon-button');move.append(icon(direction));move.setAttribute('aria-label',`Move look ${index+1} ${direction}`);move.title='Move '+direction;move.disabled=disabled;move.dataset.stepAction=direction;actions.append(move);}
 		const remove=button('Remove',()=>{rows.splice(index,1);renderRows(Math.min(index,rows.length-1),'select');},'step-remove');remove.setAttribute('aria-label','Remove look '+(index+1));actions.append(remove);const timing=node('div',undefined,'row');timing.append(label('Duration · seconds',duration),label('Transition · seconds',transition));box.append(heading,label('Saved look',presets),timing);list.append(box);
-	});if(focusIndex!==undefined){const box=list.children[focusIndex],target=action==='select'?box?.querySelector('select'):box?.querySelector(`[data-step-action=${action}]:enabled`);(target||box?.querySelector('select')||body.querySelector('.playlist-add'))?.focus({preventScroll:true});}}
+	});if(focusIndex!==undefined){const box=list.children[focusIndex],target=action==='select'?box?.querySelector('select'):box?.querySelector(`[data-step-action=${action}]:enabled`);window.focusSheetItem(target||box?.querySelector('select')||body.querySelector('.playlist-add'));}}
 	renderRows();const add=button('Add look',()=>{if(!choices.length||rows.length>=100)return;rows.push({preset:choices[0][0],duration:10,transition:.7});renderRows(rows.length-1,'select');},'playlist-add');add.prepend(icon('plus'));body.append(add,label('Repeat count · 0 keeps playing',repeat),label('When finished',end),shuffle.wrapper,note('A duration of zero holds that look until you advance the playlist.'));
 
 	return ()=>{if(!rows.length||rows.some(row=>!Number.isInteger(row.preset)||row.preset<1||row.preset>250||!Number.isFinite(row.duration)||!Number.isFinite(row.transition)||row.transition>row.duration&&row.duration>0))throw new Error('Add a look with valid timing. Transition must fit within its duration.');return {ps:rows.map(row=>row.preset),dur:rows.map(row=>Math.round(row.duration*10)),transition:rows.map(row=>Math.round(row.transition*10)),repeat:Number(repeat.value),end:Number(end.value),r:shuffle.element.checked};};
 }
 // Explicit edit mode separates light selection from geometry changes. Only a genuine edit creates a draft.
 function updateLayoutControls() {
-	const stage=ui('scene').closest('.stage');stage.dataset.editing=String(model.editing);syncView();
+	const stage=document.querySelector('.stage');stage.dataset.editing=String(model.editing);syncView();
 	let bar=ui('layout-editbar');if(!model.editing){bar?.remove();return;}
 	if(!bar){bar=node('div',undefined,'layout-editbar');bar.id='layout-editbar';const summary=node('span',undefined,'layout-summary'),edit=button('Edit path',layoutSheet),discard=button('Discard',discardLayout),save=button('Save',saveLayout,'primary');save.dataset.action='save';discard.dataset.action='discard';bar.append(summary,edit,discard,save);stage.querySelector('.stage-toolbar').after(bar);}
 	bar.querySelector('.layout-summary').textContent=model.draft?'Unsaved layout':'Edit layout';ui('sheet').querySelectorAll('.sheet-actions [data-action=save]').forEach(item=>item.disabled=!model.draft||!model.online||!!model.pending);connection(model.online);
@@ -419,7 +425,7 @@ function nativeSheet(title,path) {
 		const style=doc.createElement('style');style.textContent=nativeControlStyles;doc.head.append(style);
 		// Keyboard events stay inside an iframe; forward unhandled Escape to the enclosing dialog.
 		const keyDocuments=new WeakSet(),forwardEscape=nativeDoc=>{if(!nativeDoc||keyDocuments.has(nativeDoc))return;keyDocuments.add(nativeDoc);
-			nativeDoc.defaultView.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!nativeDoc.querySelector('dialog[open]')){event.preventDefault();closeSheet();}});
+			nativeDoc.defaultView.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented&&!nativeDoc.querySelector('dialog[open]')){event.preventDefault();closeSheet(true);}});
 			const bindFrame=child=>{try{forwardEscape(child.contentDocument);}catch(error){/* Cross-origin content keeps its own keyboard behavior. */}};
 			nativeDoc.addEventListener('load',event=>{if(event.target.tagName==='IFRAME')bindFrame(event.target);},true);nativeDoc.querySelectorAll('iframe').forEach(bindFrame);
 		};forwardEscape(doc);
@@ -440,7 +446,7 @@ function settingsSheet() {
 		for(const index of indices){const [title,path]=settingsPages[index];if(path==='/settings/2D'&&!model.info?.leds?.matrix&&!model.state?.canvas)continue;const item=button('',()=>{settingsBookmark={scroll:body.scrollTop,path};nativeSheet(title,path);},'menu-row settings-row');item.dataset.path=path;item.append(node('span',title,'item-name'),icon('chevron','chevron'));list.append(item);}
 		if(name==='System')for(const [title,path,action] of [['Advanced JSON command','json',jsonSheet],['Classic WLED controls','/?native=1',()=>nativeSheet('WLED controls','/?native=1')]]){const item=button('',()=>{settingsBookmark={scroll:body.scrollTop,path};action();},'menu-row settings-row');item.dataset.path=path;item.append(node('span',title,'item-name'),icon('chevron','chevron'));list.append(item);}body.append(group);
 	}
-	if(bookmark)requestAnimationFrame(()=>{if(!ui('sheet').open||sheetVersion!==version)return;body.scrollTop=bookmark.scroll;[...body.querySelectorAll('[data-path]')].find(item=>item.dataset.path===bookmark.path)?.focus({preventScroll:true});});
+	if(bookmark)requestAnimationFrame(()=>{if(!ui('sheet').open||sheetVersion!==version)return;window.focusSheetItem([...body.querySelectorAll('[data-path]')].find(item=>item.dataset.path===bookmark.path));});
 }
 ui('settings-button').onclick=()=>{settingsBookmark=null;settingsSheet();};
 function jsonSheet(){const body=openSheet('JSON state command',settingsSheet),value=node('textarea');value.value=JSON.stringify({seg:[{id:segment()?.id??0}]},null,2);body.append(note('Send a standard WLED JSON state command. The controller validates it; the latest state is read back after acknowledgment.'),label('Command',value),button('Apply',async()=>{try{const command=JSON.parse(value.value);if(!command||Array.isArray(command)||typeof command!=='object')throw new Error('Enter a JSON object');await send(command,'Command acknowledged',undefined,false);closeSheet();}catch(error){showError(error);}},'primary'));}
@@ -481,7 +487,7 @@ function syncView(){
 	if(model.view==='room'&&(!available||model.editing))model.view='scene';
 	for(const view of ['scene','strips','room'])setPressed(view+'-tab',view===model.view);
 	ui('paths-button').hidden=model.view==='room'||!model.state?.canvas?.enabled;
-	ui('scene').closest('.stage').dataset.view=model.view;
+	document.querySelector('.stage').dataset.view=model.view;
 }
 function draw() {
 	const canvas=ui('scene'),pixelRatio=Math.min(2,window.devicePixelRatio||1),width=Math.max(1,Math.round(canvas.clientWidth*pixelRatio)),height=Math.max(1,Math.round(canvas.clientHeight*pixelRatio));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}const ctx=canvas.getContext('2d'),bounds=sceneGeometry(),w=bounds.width,h=bounds.height;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(bounds.x,bounds.y);const s=model.state,layout=model.draft||s?.canvas;const realtime=!!s?.canvas?.realtime||!!model.info?.live;
@@ -568,6 +574,7 @@ ui('scene').onpointerup=event=>{
 const editHistory=createEditHistory();
 const renderColorEditor=createColorEditor();
 const studio=createStudio();
+const instrument=createInstrument();
 const transport=createControlTransport({
 	model,history:editHistory,receive,draw,
 	busy(value){ui('retry').disabled=value;},

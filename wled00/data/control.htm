@@ -6,6 +6,8 @@
 	<meta name="theme-color" content="#101112">
 	<title>WLED · Canvas</title>
 	<link rel="stylesheet" href="control.css">
+	<link rel="stylesheet" href="control-catalogue.css">
+	<link rel="stylesheet" href="control-pages.css">
 	<script src="common.js"></script>
 </head>
 <body>
@@ -38,67 +40,68 @@
 		<symbol id="icon-palette" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16m6-16v16"/></symbol>
 	</svg>
 	<main class="window" aria-label="WLED controller">
-		<header class="topbar">
-			<div class="identity"><span class="device-mark">WLED</span><div><h1 id="device-name">WLED</h1><span id="connection">Connecting…</span></div></div>
-			<div class="global-controls" aria-label="All lights">
-				<label class="range-label global-brightness">Brightness <output id="brightness-value">—</output><input id="brightness" aria-label="Brightness of all lights" type="range" min="1" max="255" value="128" disabled></label>
-				<button id="power" class="power" aria-label="Power of all lights" aria-pressed="false" disabled><svg aria-hidden="true" class="icon"><use href="#icon-power"/></svg><span id="power-label">Off</span></button>
-			</div>
-			<div class="top-actions">
-				<button id="quick-save" title="Save current look" aria-label="Save current look"><svg aria-hidden="true" class="icon"><use href="#icon-plus"/></svg><span>Save look</span></button>
-				<button id="presets-button" class="presets-button" aria-label="Presets" title="Saved looks and playlists"><svg aria-hidden="true" class="icon"><use href="#icon-presets"/></svg><span>Presets</span></button>
-				<button id="settings-button" class="icon-button" aria-label="Settings" title="Settings"><svg aria-hidden="true" class="icon"><use href="#icon-settings"/></svg></button>
-				<button id="info-button" class="icon-button" aria-label="Device information" title="Device information"><svg aria-hidden="true" class="icon"><use href="#icon-info"/></svg></button>
-			</div>
-		</header>
-		<div class="workspace" id="workspace">
-			<aside id="catalogue" aria-label="Lighting library">
-				<button id="skip-catalogue">Skip to controls</button>
-				<div class="catalogue-tabs">
-					<button data-page="fx" aria-pressed="true">Effects</button>
-					<button data-page="pal" aria-pressed="false">Palettes</button>
-				</div>
-				<div class="find-row">
-					<svg aria-hidden="true" class="icon"><use href="#icon-search"/></svg>
-					<input id="find-look" type="search" name="library" placeholder="Search effects…" aria-label="Search effects" autocomplete="off" spellcheck="false">
-					<button id="clear-look" class="icon-button" aria-label="Clear search" title="Clear search"><svg aria-hidden="true" class="icon"><use href="#icon-close"/></svg></button>
-					<kbd id="search-key">/</kbd>
-				</div>
-				<select id="short-filter" name="filter" aria-label="Library filter">
-					<option value="all">All</option><option value="stars">Starred</option><option value="recent">Recent</option>
-				</select>
-				<div class="filters" role="group" aria-label="Library filter">
-					<button data-filter="all" aria-pressed="true">All</button>
-					<button data-filter="stars" aria-pressed="false">Starred</button>
-					<button data-filter="recent" aria-pressed="false">Recent</button>
-				</div>
-				<div id="results" role="group" aria-label="Choose a look"></div>
-				<div class="library-foot"><span id="result-count" role="status"></span><button id="locate">Current</button></div>
-			</aside>
-			<section class="stage" aria-label="Live lighting preview">
-				<div class="stage-toolbar">
-					<h2 class="stage-title">Preview</h2>
-					<div class="segmented" aria-label="Preview mode"><button id="room-tab" aria-pressed="false" hidden>Room</button><button id="scene-tab" aria-pressed="true">Matrix</button><button id="strips-tab" aria-pressed="false">Strips</button></div>
-					<div class="stage-actions"><button id="paths-button" aria-label="Show strip paths" aria-pressed="true" title="Show strip paths"><svg aria-hidden="true" class="icon"><use href="#icon-path"/></svg><span>Paths</span></button><button id="layout-button" aria-label="Edit strip layout" title="Edit strip layout"><span>Layout</span></button></div>
-				</div>
-				<div class="artboard"><canvas id="scene" width="960" height="600" aria-label="Lighting preview. Use the target menu to select a scene or strip."></canvas></div>
-				<div id="strip-dock" class="strip-dock" aria-label="Select a strip"></div>
-				<div class="stage-caption"><div class="preview-caption"><span id="frame-status">Waiting for controller</span><span id="scene-caption">Pixels come from the controller</span></div><label class="inline"><input type="checkbox" id="boost" checked> Preview boost</label></div>
+		<h1 class="visually-hidden">WLED lighting controls</h1>
+		<div class="workspace" id="workspace" data-mode="play">
+			<section id="instrument" aria-label="Light controls">
+				<button class="petal effect" id="effect-button">
+					<span id="effect-preview" class="thumbnail"></span>
+					<span class="legend"><span>Effect</span><strong id="effect-name">—</strong></span>
+				</button>
+				<button class="petal palette" id="palette-button">
+					<span id="palette-preview" class="thumbnail"></span>
+					<span class="legend"><span>Palette</span><strong id="palette-name">—</strong></span>
+				</button>
+				<button id="paint" class="petal paint">
+					<span class="pigment"></span>
+					<span class="legend"><span>Color</span><strong id="color-readout"></strong></span>
+				</button>
+				<button id="tune" class="petal tune">
+					<span class="mini-bank" aria-hidden="true"><i></i><i></i></span>
+					<span class="legend"><span>Tune</span><strong id="tune-readout"></strong></span>
+				</button>
+				<section id="hub" aria-label="All lights">
+					<label class="rim" title="Drag around the ring to dim all lights">
+						<input id="brightness" aria-label="Brightness of all lights" type="range" min="1" max="255" value="128" disabled>
+						<span class="pointer"></span>
+					</label>
+					<div class="switches">
+						<button id="undo" class="icon-button" aria-label="Undo" title="Undo"><svg aria-hidden="true" class="icon"><use href="#icon-undo"/></svg></button>
+						<button id="power" class="power" aria-label="Power of all lights" aria-pressed="false" disabled><svg aria-hidden="true" class="icon"><use href="#icon-power"/></svg><span id="power-label">Off</span></button>
+						<button id="redo" class="icon-button" aria-label="Redo" title="Redo"><svg aria-hidden="true" class="icon"><use href="#icon-redo"/></svg></button>
+					</div>
+					<output for="brightness" id="brightness-value">—</output>
+					<div id="monitor"><div class="artboard"><canvas id="scene" width="960" height="600" aria-label="Lighting preview. Use the target menu to select a scene or strip."></canvas></div></div>
+					<div class="center-actions"><button id="target-button" class="target" aria-haspopup="dialog" aria-expanded="false" title="Choose scene or strip"><span id="target-name">Scene</span></button><button id="whole-scene" hidden>Scene</button>
+						<button id="menu-button" aria-label="Device menu"><span id="device-name">WLED</span><span aria-hidden="true">•••</span></button>
+					</div>
+					<span id="connection">Connecting…</span>
+				</section>
 			</section>
-			<section class="inspector" aria-label="Lighting controls">
-				<div class="inspector-heading"><button id="target-button" class="target" aria-haspopup="dialog" aria-expanded="false" title="Choose scene or strip"><span id="target-name">Scene</span></button>
-					<button id="whole-scene" hidden>Scene</button>
-					<div class="history"><button id="undo" class="icon-button" aria-label="Undo" title="Undo"><svg aria-hidden="true" class="icon"><use href="#icon-undo"/></svg></button><button id="redo" class="icon-button" aria-label="Redo" title="Redo"><svg aria-hidden="true" class="icon"><use href="#icon-redo"/></svg></button><button id="expand" class="icon-button" aria-label="Expand controls" title="Expand controls"><svg aria-hidden="true" class="icon"><use href="#icon-layout"/></svg></button></div>
-				</div>
-				<div class="controls-scroll" id="controls-scroll"><fieldset id="lighting" disabled>
-					<div class="tone-bank">
-					<div class="effect-controls">
-						<button id="effect-button" class="selector"><span class="selector-copy"><span class="selector-label">Effect</span><span id="effect-name">—</span></span><span id="effect-preview" class="thumbnail"></span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
-						<button id="palette-button" class="selector"><span class="selector-copy"><span class="selector-label">Palette</span><span id="palette-name">—</span></span><span id="palette-preview" class="thumbnail"></span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
+			<div id="surface" hidden>
+				<button id="return" title="Return to controls" aria-label="Return to controls"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span>Back</span></button>
+				<aside id="catalogue" aria-label="Lighting library">
+					<div class="catalogue-tabs">
+						<button data-page="fx" aria-pressed="true">Effects</button>
+						<button data-page="pal" aria-pressed="false">Palettes</button>
 					</div>
-					<p id="strip-guide" hidden>This strip follows the scene. Choose an effect to control it separately.</p>
+					<div class="find-row">
+						<svg aria-hidden="true" class="icon"><use href="#icon-search"/></svg>
+						<input id="find-look" type="search" name="library" placeholder="Search effects…" aria-label="Search effects" autocomplete="off" spellcheck="false">
+						<button id="clear-look" class="icon-button" aria-label="Clear search" title="Clear search"><svg aria-hidden="true" class="icon"><use href="#icon-close"/></svg></button>
+						<kbd id="search-key">/</kbd>
 					</div>
-					<div id="parameters"></div>
+					<select id="short-filter" name="filter" aria-label="Library filter">
+						<option value="all">All</option><option value="stars">Starred</option><option value="recent">Recent</option>
+					</select>
+					<div class="filters" role="group" aria-label="Library filter">
+						<button data-filter="all" aria-pressed="true">All</button>
+						<button data-filter="stars" aria-pressed="false">Starred</button>
+						<button data-filter="recent" aria-pressed="false">Recent</button>
+					</div>
+					<div id="results" role="group" aria-label="Choose a look"></div>
+					<div class="library-foot"><span id="result-count" role="status"></span><button id="locate">Current</button></div>
+				</aside>
+				<fieldset id="lighting" disabled>
 					<div class="color-controls">
 						<div class="label-row"><span id="color-label">Primary color</span><div class="color-slots" id="color-slots"><button data-color="0" aria-label="Primary color" aria-pressed="true"></button><button data-color="1" aria-label="Secondary color" aria-pressed="false"></button><button data-color="2" aria-label="Third color" aria-pressed="false"></button></div></div>
 						<button id="solid-color" hidden>Use solid color</button>
@@ -114,20 +117,37 @@
 						<label id="white-label" class="range-label">White <output id="white-value">—</output><input id="white" type="range" min="0" max="255"></label>
 						<label id="cct-label" class="range-label">Temperature <output id="cct-value">—</output><input id="cct" type="range" min="0" max="255"></label>
 					</div>
-					<button id="follow-scene-button" class="follow-button" hidden>Follow scene <svg aria-hidden="true" class="icon"><use href="#icon-chevron"/></svg></button>
-					<button id="advanced-button" class="advanced-button"><svg aria-hidden="true" class="icon"><use href="#icon-adjust"/></svg><span>More controls</span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
+
+					<section id="tuning" aria-label="Effect tuning">
+						<h2 id="current-effect"></h2>
+						<p id="strip-guide" hidden>This strip follows the scene. Choose an effect to control it separately.</p>
+						<div id="parameters"></div>
+						<button id="follow-scene-button" class="follow-button" hidden>Follow scene <svg aria-hidden="true" class="icon"><use href="#icon-chevron"/></svg></button>
+						<button id="advanced-button" class="advanced-button"><svg aria-hidden="true" class="icon"><use href="#icon-adjust"/></svg><span>More controls</span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
+					</section>
 					<div id="advanced-controls" hidden>
 						<button id="orientation-button" class="full-row">Scene orientation <span id="orientation-name">0°</span></button><button id="segment-button" class="full-row">Segment controls <span>›</span></button><button id="timer-button" class="full-row">Sleep timer <span id="timer-name">Off</span></button><button id="sync-button" class="full-row" aria-pressed="false">Sync send <span id="sync-name">Off</span></button><button id="transition-button" class="full-row">Transition <span id="transition-name">—</span></button><button id="realtime-button" class="full-row">Realtime override <span id="realtime-name">—</span></button>
 					</div>
-				</fieldset></div>
-				<footer class="inspector-footer"><span class="status-dot" aria-hidden="true"></span><span id="command-status" role="status" aria-live="polite">Connecting…</span><button id="retry" hidden>Reconnect</button></footer>
-				<nav id="tools" aria-label="Lighting tools">
-					<button data-page="tune" aria-pressed="true"><svg aria-hidden="true" class="icon"><use href="#icon-adjust"/></svg>Tune</button>
-					<button data-page="color" aria-pressed="false"><svg aria-hidden="true" class="icon"><use href="#icon-color"/></svg>Color</button>
-					<button data-page="fx" aria-pressed="false"><svg aria-hidden="true" class="icon"><use href="#icon-wave"/></svg>Effects</button>
-					<button data-page="pal" aria-pressed="false"><svg aria-hidden="true" class="icon"><use href="#icon-palette"/></svg>Palettes</button>
-				</nav>
-			</section>
+
+				</fieldset>
+				<section id="commands" aria-label="Device menu">
+					<button id="preview-button"><svg class="icon" aria-hidden="true"><use href="#icon-path"/></svg>View lights</button>
+					<button id="presets-button"><svg class="icon" aria-hidden="true"><use href="#icon-presets"/></svg>Saved looks</button>
+					<button id="quick-save"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Save look</button>
+					<button id="settings-button">Settings</button>
+					<button id="info-button">About</button>
+				</section>
+				<section class="stage" aria-label="Live lighting preview">
+					<div class="stage-toolbar">
+						<div class="segmented" aria-label="Preview mode"><button id="room-tab" aria-pressed="false" hidden>Room</button><button id="scene-tab" aria-pressed="true">Matrix</button><button id="strips-tab" aria-pressed="false">Strips</button></div>
+						<div class="stage-actions"><button id="paths-button" aria-label="Show strip paths" aria-pressed="true" title="Show strip paths"><svg aria-hidden="true" class="icon"><use href="#icon-path"/></svg><span>Paths</span></button><button id="layout-button" aria-label="Edit strip layout" title="Edit strip layout"><span>Layout</span></button></div>
+					</div>
+					<div id="viewer"></div>
+					<div id="strip-dock" class="strip-dock" aria-label="Select a strip"></div>
+					<div class="stage-caption"><div class="preview-caption"><span id="frame-status">Waiting for controller</span><span id="scene-caption">Pixels come from the controller</span></div><label class="inline"><input type="checkbox" id="boost" checked> Preview boost</label></div>
+				</section>
+			</div>
+			<div class="feedback"><span id="command-status" role="status" aria-live="polite">Connecting…</span><button id="retry" hidden>Reconnect</button></div>
 		</div>
 	</main>
 	<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-header"><button id="sheet-back" class="icon-button" aria-label="Back" hidden><svg aria-hidden="true" class="icon"><use href="#icon-back"/></svg></button><h2 id="sheet-title"></h2><button id="sheet-close" class="icon-button" aria-label="Close" title="Close"><svg aria-hidden="true" class="icon"><use href="#icon-close"/></svg></button></div><div id="sheet-body" class="sheet-body"></div></dialog>
@@ -136,6 +156,9 @@
 	<script src="control-room.js"></script>
 	<script src="control-transport.js"></script>
 	<script src="control-studio.js"></script>
+	<script src="control-pages.js"></script>
+	<script src="control-catalogue.js"></script>
+	<script src="control-motion.js"></script>
 	<script src="control.js"></script>
 </body>
 </html>

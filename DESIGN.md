@@ -83,51 +83,57 @@ The stage uses #090a0c and the library #171819. Key faces shade from
 #36383a to #26282a, the case from #2a2c2e to #1b1c1e. Knobs grade from
 #505357 through #303235 to #202022 over #17181a. Power ranges from
 #ff9268 to #f56b39. Light and shadow on hardware edges use translucent
-white and black. Use a 2px track radius and 3px thumb radius on the master
-fader. Segmented meters show sample positions. The logo echoes the meter.
+white and black. The 300° master arc uses lit segments and a white marker
+for the current brightness.
 Simulated light, thumbnails and picker colors are data, independent of the theme.
 
 ## Typography
 
 Use system-ui for control names, with 600 weight on selections. Use
 ui-monospace for instrument readings, strip numbers, and small labels at
-.8rem to .85rem with tabular numbers. Set the WLED mark in tight bold italic
-type at 1.35rem. Minimum target size for touch is 44px.
+.8rem to .85rem with tabular numbers. Use a minimum touch target of 44px.
 
 ## Layout & Spacing
 
-    WLED   Office          master dimmer    power      save  presets  setup
-    Room   Matrix   Strips              Layout    |  Effects     Palettes
-                    illuminated rig               |  search and filters
-    four selectable output meters                 |  reference artwork
-    target                            undo redo   |  and favorites
-    effect / palette    dials     color mixer     |  results count
+Operate mode. The dimmer and lighting preview share the center of a full
+screen instrument. A mask cuts four controls around the circular dial.
+The layout rotates its emphasis from left and right on wide screens to
+above and below on tall screens. No persistent title, toolbar or tab bar.
 
-On phones the instrument sits below the rig, with four thumb destinations
-along the bottom. On short screens the two halves sit side by side.
-Use 4, 8, 12, 16, 20, 24 and 32px spacing steps. Keep dialog actions visible.
+    effect       power and level       color
+              room and current target
+    palette       device menu          tune
 
-## Elevation & Depth
+The selected control becomes a work surface. Pages replace scrolling. Use
+a generous back target to reverse the motion. Fullscreen scenes, editors
+and libraries each own the available area. Native firmware documents
+keep their original forms. Avoid clipping controls to hide overflow.
 
-Use recessed tracks, thin highlights and directional shadows on keys.
-Knobs have a raised knurled edge, calibrated sweep and a single pointer.
-The room is the only illustration. Its light changes with the scene.
+## Motion
 
-## Shapes
-
-Use 4px strip meters, 6px key corners, 8px controls, 10px thumbnails,
-12px dialogs and circles on dials. Split adjacent sections with seams.
+Use a 280ms shared shape morph between modes, in both directions, and
+a 240ms sheet transition. The motion curve is cubic-bezier(.77,0,.175,1).
+Use the source shape as the expansion origin. Reduce motion to immediate
+changes on request. Never wait on a transition before sending edits.
 
 ## Components
 
-Use existing icon symbols, native range inputs for keyboard interaction
-and one shared library. Keep strip selection accessible by name. Preserve
-the layout editor, device capabilities, disabled states and status readback.
+Use a charcoal instrument with a black seam of 6 to 12px and an orange
+arc for the master level. The outside corners have a 3vmin radius and the
+inset disc occupies the shorter dimension. Large artwork is specific to the
+current effect, palette and color. Set the prominent control names to a
+fluid 1.1–4rem system weight 600. Keep simulation explicit. Make every
+gesture available through a tap or keyboard alternative.
 
-## Do's and Don'ts
+The instrument uses #090a0c for its seams, #171819 for the dark side of
+the graphite keys, #858788 for unlit ticks and #dededb for legend labels.
+Use the orange power and selected key colors specified above. Keyboard
+shortcuts are immediate. Touch and mouse reverse the same shared shapes
+on return.
 
-Keep simulation explicit. Preserve every hardware ID. Avoid fetching assets
-at runtime. Avoid automatic focus on phone search and tabbing through the
-entire library. Keep the live readings available when viewing a room.
+## Don'ts
 
-2026-12-19 GPT-6.3 Astra. Avoid using one icon for layout editing and expanding the mixer.
+2026-12-19 GPT-6.3 Astra. Avoid placing labels directly over changing palette
+colors. Fade the artwork into the graphite underneath the legend. Check the
+second line of long names against the dial's curved edge, especially on
+short landscape screens. A rectangular overflow check misses this overlap.

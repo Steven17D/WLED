@@ -1,13 +1,21 @@
 # Canvas control interface
 
-`/control` is a device-hosted, dependency-free dark website. It fills the viewport
-with a lighting desk up to 1800 pixels wide. The library sits beside the
-preview on desktop. On phones, Tune, Color, Effects and Palettes share the
-lower panel. Expand that panel to give it the full workspace. The existing
+`/control` is a device-hosted, dependency-free lighting controller. The
+same instrument fills the screen in portrait and landscape. The existing
 `/` and `/canvas` interfaces remain available.
 
-## Using the desk
+## Using the controller
 
+- Drag around the ring to dim all lights. Power, undo and redo sit above
+  the live preview. The target button below it selects a scene or strip.
+- Select Effect, Palette, Color or Tune to expand that corner into an editor.
+  Choosing a look returns to the instrument. Back or Escape retraces the
+  path through the menus and returns focus to the original control.
+- Select the device name to view lights, load or save a look, open settings
+  or check device information. View lights opens Room, Matrix and Strips.
+- Large collections and forms split into pages that fit the available space.
+  Native firmware pages and the raw JSON text field keep their own scrolling.
+  Reduced motion skips the expansion and return animations.
 - Room is an illustration for the four named Office paths (Light Bar, Desk,
   Left Monitor and Right Monitor). It estimates spill from the sampled colors.
   Unknown configurations open on Matrix. Use Matrix for raw frame placement
