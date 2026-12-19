@@ -41,7 +41,7 @@ function connection(online) {
 	ui('advanced-controls')?.querySelectorAll('button').forEach(item=>item.disabled=!online||!!model.pending);
 	ui('layout-editbar')?.querySelectorAll('button').forEach(item=>item.disabled=!!model.pending||(item.dataset.action!=='discard'&&!online)||(item.dataset.action==='save'&&!model.draft));
 	ui('sheet').querySelectorAll('.sheet-actions [data-action=save]').forEach(item=>item.disabled=!model.draft||!online||!!model.pending);if(ui('layout-editbar'))ui('layout-editbar').querySelector('.layout-summary').textContent=!online?'Offline':model.draft?'Unsaved layout':'Edit layout';ui('retry').hidden=online;
-	setText('connection',online?(model.info?.simulated?'Simulator · no hardware connected':'Connected · WLED '+(model.info?.ver||'')):'Offline · controls unavailable');
+	setText('connection',online?(model.info?.simulated?'Simulator':'Connected'):'Offline');
 	if(!online){model.frame=null;setText('frame-status','Controller disconnected');draw();}
 }
 function receive(value) {
@@ -110,7 +110,7 @@ function paletteThumb(id) {const thumb=node('span',undefined,'thumbnail');thumb.
 function render() {
 	if(!model.state)return;const s=model.state,seg=segment();
 	ui('lighting').disabled=!model.online||!!model.pending;ui('power').disabled=!model.online||!!model.pending;
-	setText('device-name',model.info?.name||'WLED');setText('target-button',nameOf(seg));setPressed('power',s.on);if(ui('power-label'))setText('power-label',s.on?'On':'Off');
+	setText('device-name',model.info?.name||'WLED');setText('target-name',nameOf(seg));ui('target-button').title=nameOf(seg);setPressed('power',s.on);if(ui('power-label'))setText('power-label',s.on?'On':'Off');
 	const value=(id,next)=>{if(document.activeElement!==ui(id))ui(id).value=next;};
 	value('brightness',s.bri||1);setText('brightness-value',percent(ui('brightness').value));
 	const channels=seg.col?.[model.color]||[0,0,0,0];value('color',colorHex(channels));value('hex',colorHex(channels).toUpperCase());
@@ -134,7 +134,27 @@ function render() {
 function renderStrips(strips) {
 	const dock=ui('strip-dock'),keys=new Set(strips.map(path=>String(path.segment)));
 	for(const item of [...dock.children])if(!keys.has(item.dataset.segment))item.remove();
-	strips.forEach((path,index)=>{let item=[...dock.children].find(child=>child.dataset.segment===String(path.segment));if(!item){item=button('',()=>{model.target=Number(item.dataset.segment);render();draw();},'strip-item');item.dataset.segment=path.segment;item.append(node('span',undefined,'strip-dot'),node('span',undefined,'strip-name'),node('small'));dock.append(item);}item.setAttribute('aria-pressed',String(path.segment===model.target));item.disabled=!model.online;item.querySelector('.strip-dot').style.background=stripColors[index%4];item.querySelector('.strip-name').textContent=path.name;item.querySelector('small').textContent=`${path.len} LEDs`;if(dock.children[index]!==item)dock.insertBefore(item,dock.children[index]);});
+	strips.forEach((path,index)=>{
+		let item=[...dock.children].find(child=>child.dataset.segment===String(path.segment));
+		if(!item){
+			item=button('',()=>{model.target=Number(item.dataset.segment);render();draw();},'strip-item');
+			item.dataset.segment=path.segment;
+			const sample=node('canvas',undefined,'strip-sample');
+			sample.width=48;sample.height=1;sample.setAttribute('aria-hidden','true');
+			item.append(node('span',undefined,'strip-dot'),node('span',undefined,'strip-name'),node('small'),sample);
+			dock.append(item);
+		}
+		item.setAttribute('aria-pressed',String(path.segment===model.target));
+		item.disabled=!model.online;
+		const marker=item.querySelector('.strip-dot');
+		marker.style.background=stripColors[index%4];
+		marker.textContent=String(index+1);
+		marker.setAttribute('aria-hidden','true');
+		item.querySelector('.strip-name').textContent=path.name;
+		item.title=path.name;
+		item.querySelector('small').textContent=`${path.len} LEDs`;
+		if(dock.children[index]!==item)dock.insertBefore(item,dock.children[index]);
+	});
 }
 function renderParameters(seg) {
 	const descriptions=(model.fxdata[seg.fx]||'').split(';')[0].split(',');const defaults=['Speed','Intensity','Custom 1','Custom 2','Custom 3','Option 1','Option 2','Option 3'];
@@ -150,20 +170,20 @@ function renderParameters(seg) {
 // Browse verified reference frames and controller palette stops without exposing technical IDs as choices.
 function pick(kind) {
 	const anchor=ui(kind==='fx'?'effect-button':'palette-button'),body=openSheet(kind==='fx'?'Effects':'Palettes',null,{anchor,kind:kind==='fx'?'effects':'palettes'});body.classList.add('picker-body');
-	const search=input('search','');search.placeholder='Search '+(kind==='fx'?'effects':'palettes');search.setAttribute('aria-label',search.placeholder);
+	const search=input('search','');search.placeholder='Search '+(kind==='fx'?'effects':'palettes');search.setAttribute('aria-label',search.placeholder);search.placeholder+='…';search.autocomplete='off';search.name=kind;
 	const clear=button('',()=>{search.value='';fill(true);search.focus({preventScroll:true});},'search-clear');clear.setAttribute('aria-label','Clear search');clear.append(icon('close'));clear.hidden=true;
 	const searchRow=node('div',undefined,'search');searchRow.append(icon('search','search-icon'),search,clear);body.append(searchRow);
 	const context=node('div',undefined,'picker-context'),count=node('span');count.setAttribute('aria-live','polite');context.append(node('span',nameOf(segment()),'picker-target'),count);body.append(context);
 	const list=node('div',undefined,'picker-list picker-grid '+(kind==='fx'?'effect-grid':'palette-grid'));body.append(list);
-	body.append(note(kind==='fx'?'Reference frames · Live output appears in your scene.':'Controller palettes · Current colors update live.'));
+	body.append(note(model.info?.simulated?'Sample frames only. Effects and palettes won’t change the simulated scene.':kind==='fx'?'Reference frames · Live output appears in your scene.':'Controller palettes · Current colors update live.'));
 	const entries=kind==='fx'?model.effects.map((name,id)=>[id,name]):[...model.palettes.map((name,id)=>[id,name]),...Object.keys(model.palx).map(Number).filter(id=>id>=model.palettes.length).map(id=>[id,`Custom palette ${id}`])];
 	// Scroll only the result region; search focus and the static outer window stay in place.
-	function revealCurrent(){const selected=list.querySelector('[aria-pressed=true]');if(!selected||!list.isConnected)return;const row=selected.getBoundingClientRect(),bounds=list.getBoundingClientRect();list.scrollTop+=row.top-bounds.top-(list.clientHeight-row.height)/2;}
+	function revealCurrent(){const selected=list.querySelector('[aria-pressed=true]');if(!selected||!list.isConnected)return;list.scrollTop=selected.offsetTop-(list.clientHeight-selected.offsetHeight)/2;}
 	function fill(reveal=false){const matches=entries.filter(([,name])=>name.toLowerCase().includes(search.value.trim().toLowerCase()));list.replaceChildren();count.textContent=matches.length+' '+(kind==='fx'?'effects':'palettes');clear.hidden=!search.value;
 		matches.forEach(([id,name])=>{const selected=id===segment()?.[kind],item=button('',()=>{closeSheet();changeSegment({[kind]:id,...(kind==='fx'?{fxdef:true}:{})});},'picker-item');item.setAttribute('aria-label',name);item.setAttribute('aria-pressed',String(selected));item.dataset.id=id;item.title=name+' · '+(kind==='fx'?'Effect ':'Palette ')+id;const mark=node('span',selected?'✓':'','selected-mark');mark.setAttribute('aria-hidden','true');item.append(kind==='fx'?effectThumb(id):paletteThumb(id),node('span',name,'item-name'),mark);list.append(item);});
 		if(!matches.length){const empty=node('div',undefined,'empty-state');empty.append(icon('search'),node('p','No matches'),note('Try another name or clear the search.'));list.append(empty);}list.scrollTop=0;if(reveal)revealCurrent();
 	}
-	search.oninput=()=>fill(!search.value.trim());search.addEventListener('search',()=>fill(!search.value.trim()));fill();search.focus({preventScroll:true});requestAnimationFrame(revealCurrent);
+	search.oninput=()=>fill(!search.value.trim());search.addEventListener('search',()=>fill(!search.value.trim()));fill();if(!matchMedia('(pointer: coarse)').matches)search.focus({preventScroll:true});requestAnimationFrame(revealCurrent);
 }
 ui('effect-button').onclick=()=>pick('fx');ui('palette-button').onclick=()=>pick('pal');
 ui('target-button').onclick=()=>{const body=openSheet('Adjust',null,{anchor:ui('target-button'),kind:'target'});for(const item of model.state.seg){const row=button('',()=>{model.target=item.id;render();closeSheet();draw();},'menu-row');row.append(node('span',nameOf(item),'item-name'),node('small',item.id===model.target?'✓':String(item.id)));body.append(row);}body.append(button('All selected segments',()=>{const body=openSheet('Selected segments',()=>ui('target-button').onclick());body.append(note('Color and effect controls target the segment shown in the inspector. These switches set WLED’s selected-segment group for presets and API commands.'));for(const item of model.state.seg){const c=checkbox(nameOf(item),item.sel);c.element.onchange=()=>change({seg:[{id:item.id,sel:c.element.checked}]});body.append(c.wrapper);}},'full-row'));};
@@ -413,9 +433,29 @@ function sceneGeometry() {
 	const canvas=ui('scene'),scaleX=canvas.width/Math.max(1,canvas.clientWidth),scaleY=canvas.height/Math.max(1,canvas.clientHeight),inset=innerWidth<=600?16:32,availableW=Math.max(1,canvas.width-inset*scaleX),availableH=Math.max(1,canvas.height-inset*scaleY),frame=model.frame,aspect=frame&&frame.height>1?frame.width/frame.height:model.state?.canvas?.width/model.state?.canvas?.height||1.6,width=Math.min(availableW,availableH*aspect),height=width/aspect;
 	return {x:(canvas.width-width)/2,y:(canvas.height-height)/2,width,height,scaleX,scaleY};
 }
+// Show the same samples as the Strips view, in physical LED order.
+// The scene frame has no pixels for strips running independent effects.
+function drawStripSamples(layout,visible,boost) {
+	const items=ui('strip-dock').children;
+	for(let index=0;index<items.length;index++){
+		const sample=items[index].querySelector('.strip-sample'),ctx=sample.getContext('2d');
+		ctx.clearRect(0,0,sample.width,1);
+		const path=layout?.strips?.[index];
+		if(!visible||!layout?.enabled||!path?.a||!path.b||!path.len)continue;
+		const segment=model.state.seg.find(item=>item.id===path.segment);
+		if(!segment||segment.fx!==layout.sliceFx)continue;
+		for(let i=0;i<sample.width;i++){
+			const t=path.len===1?0:(path.reverse?1-i/(sample.width-1):i/(sample.width-1));
+			const x=path.a[0]+t*(path.b[0]-path.a[0]),y=path.a[1]+t*(path.b[1]-path.a[1]);
+			ctx.fillStyle=`rgb(${frameColor(x,y,boost).join(',')})`;
+			ctx.fillRect(i,0,1,1);
+		}
+	}
+}
 function draw() {
 	const canvas=ui('scene'),pixelRatio=Math.min(2,window.devicePixelRatio||1),width=Math.max(1,Math.round(canvas.clientWidth*pixelRatio)),height=Math.max(1,Math.round(canvas.clientHeight*pixelRatio));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}const ctx=canvas.getContext('2d'),bounds=sceneGeometry(),w=bounds.width,h=bounds.height;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(bounds.x,bounds.y);const s=model.state,layout=model.draft||s?.canvas;const realtime=!!s?.canvas?.realtime||!!model.info?.live;
 	const frameFresh=model.frame&&Date.now()-model.lastFrame<4000,visible=frameFresh&&!realtime&&model.online,boost=ui('boost').checked?Math.min(32,255/Math.max(1,s?.bri||255)):1;
+	drawStripSamples(layout,visible,boost);
 	if(model.view==='scene'&&visible){const frame=model.frame;frameCanvas.width=frame.width;frameCanvas.height=frame.height;const image=frameContext.createImageData(frame.width,frame.height);for(let pixel=0;pixel<frame.width*frame.height;pixel++){for(let channel=0;channel<3;channel++)image.data[pixel*4+channel]=Math.min(255,frame.data[pixel*3+channel]*boost);image.data[pixel*4+3]=255;}frameContext.putImageData(image,0,0);ctx.save();roundedPath(ctx,0,0,w,h,16*canvas.width/Math.max(1,canvas.clientWidth));ctx.clip();ctx.imageSmoothingEnabled=true;ctx.drawImage(frameCanvas,0,0,w,h);ctx.restore();}
 	if(model.view==='strips'&&!layout?.enabled&&visible){const count=model.info?.leds?.count||model.frame.width*model.frame.height;const rowHeight=h/Math.max(1,s.seg.length);s.seg.forEach((item,index)=>{ctx.fillStyle='#bec2d0';ctx.font='18px -apple-system,sans-serif';ctx.fillText(nameOf(item),20,index*rowHeight+28,w-40);const len=Math.min(512,Math.max(1,item.stop-item.start));for(let pixel=0;pixel<len;pixel++){const offset=item.start+pixel/len*(item.stop-item.start),frameIndex=Math.min(model.frame.width*model.frame.height-1,Math.floor(offset/count*model.frame.width*model.frame.height)),x=frameIndex%model.frame.width,y=Math.floor(frameIndex/model.frame.width);ctx.fillStyle=`rgb(${frameColor(x/Math.max(1,model.frame.width-1),y/Math.max(1,model.frame.height-1),boost).join(',')})`;ctx.fillRect(20+pixel/len*(w-40),index*rowHeight+43,(w-40)/len+1,Math.max(8,Math.min(32,rowHeight-55)));}});}
 	// Path strokes, labels and handles use screen-space sizes rather than shrinking on a phone.
@@ -424,11 +464,22 @@ function draw() {
 		if(model.view==='strips'&&visible&&!own){ctx.lineWidth=active?12:8;ctx.lineCap='round';const length=Math.min(path.len||100,512);for(let i=0;i<length-1;i++){let t=i/(length-1),next=(i+1)/(length-1);if(path.reverse){t=1-t;next=1-next;}const x=path.a[0]+t*(path.b[0]-path.a[0]),y=path.a[1]+t*(path.b[1]-path.a[1]);ctx.strokeStyle=`rgb(${frameColor(x,y,boost).join(',')})`;ctx.beginPath();ctx.moveTo(x*screenW,y*screenH);ctx.lineTo((path.a[0]+next*(path.b[0]-path.a[0]))*screenW,(path.a[1]+next*(path.b[1]-path.a[1]))*screenH);ctx.stroke();}}
 		if(!model.paths&&!model.editing)return;ctx.lineCap='round';ctx.setLineDash(own?[5,5]:[]);ctx.beginPath();ctx.moveTo(...points[0]);ctx.lineTo(...points[1]);ctx.lineWidth=active?4:3;ctx.strokeStyle='#090a0cc0';ctx.stroke();ctx.lineWidth=active?2:1;ctx.strokeStyle=stripColors[index%4];ctx.globalAlpha=active||model.editing?1:.6;ctx.stroke();ctx.globalAlpha=1;ctx.setLineDash([]);
 		const start=points[path.reverse?1:0],end=points[path.reverse?0:1];ctx.fillStyle=stripColors[index%4];for(const point of [start,end]){ctx.beginPath();ctx.arc(...point,model.editing&&active?5:active?3.5:2.5,0,Math.PI*2);ctx.fill();if(model.editing&&active){ctx.lineWidth=2;ctx.strokeStyle='#1a1b21';ctx.stroke();}}
+		// The numbered start cap matches the dock. Editing keeps both handles clear.
+		if(!model.editing&&model.view==='scene'&&screenH>=85){
+			ctx.save();
+			ctx.beginPath();ctx.arc(...start,9,0,Math.PI*2);
+			ctx.fillStyle=stripColors[index%4];ctx.fill();
+			ctx.lineWidth=1.5;ctx.strokeStyle='#18132c';ctx.stroke();
+			ctx.fillStyle='#18132c';ctx.font='bold 11px system-ui,sans-serif';
+			ctx.textAlign='center';ctx.textBaseline='middle';
+			ctx.fillText(String(index+1),start[0],start[1],14);
+			ctx.restore();
+		}
 		if(model.editing){const angle=Math.atan2(end[1]-start[1],end[0]-start[0]);ctx.beginPath();ctx.moveTo(...end);ctx.lineTo(end[0]-8*Math.cos(angle-.5),end[1]-8*Math.sin(angle-.5));ctx.lineTo(end[0]-8*Math.cos(angle+.5),end[1]-8*Math.sin(angle+.5));ctx.closePath();ctx.fill();}
 		if(active||model.editing||own){ctx.font='500 12px -apple-system,sans-serif';const text=String(path.name||`Strip ${index+1}`).slice(0,32)+(own?' · Own effect':''),textWidth=Math.min(ctx.measureText(text).width,Math.max(24,screenW-44)),width=textWidth+20,x=clamp((points[0][0]+points[1][0]-width)/2,3,screenW-width-3),y=clamp((points[0][1]+points[1][1])/2-34,3,screenH-27);roundedPath(ctx,x,y,width,24,12);ctx.fillStyle='#1b1c23ec';ctx.fill();ctx.fillStyle='#eceef5';ctx.fillText(text,x+10,y+16,textWidth);}
 	});
 	ctx.restore();ctx.restore();
-	setText('frame-status',!model.online?'Controller disconnected':realtime?'Realtime stream · scene preview paused':!frameFresh?'Waiting for live controller frames':model.draft?'Unsaved layout':model.info?.simulated?'Simulated frames · no hardware connected':model.view==='strips'&&layout?.enabled?'Scene samples · excludes independent effects':'Live controller frames');
+	setText('frame-status',!model.online?'Controller disconnected':realtime?'Realtime stream · scene preview paused':!frameFresh?'Waiting for live controller frames':model.draft?'Unsaved layout':model.info?.simulated?'Simulator · no hardware connected':model.view==='strips'&&layout?.enabled?'Scene samples · excludes independent effects':'Live controller frames');
 }
 ui('paths-button').onclick=()=>{model.paths=!model.paths;setPressed('paths-button',model.paths);draw();};ui('boost').onchange=draw;
 for(const view of ['scene','strips'])ui(view+'-tab').onclick=()=>{model.view=view;setPressed('scene-tab',view==='scene');setPressed('strips-tab',view==='strips');draw();};
