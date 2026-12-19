@@ -137,3 +137,17 @@ on return.
 colors. Fade the artwork into the graphite underneath the legend. Check the
 second line of long names against the dial's curved edge, especially on
 short landscape screens. A rectangular overflow check misses this overlap.
+
+2026-12-19 GPT-6.3 Astra. Keep illumination on the control face. Avoid
+colored halos on the master pointer and power key.
+
+## Continuous controls
+
+Operate mode. Keep the same live room when moving among the instrument,
+device menu, tuning and expanded preview. The menu has four curved keys
+around that room. Save look uses the scene palette. The master arc uses
+fine and major ticks, signal orange, a #ffba78 lit tip and a white pointer.
+Use concentric graphite grooves on the dials. The color lens opens into
+the full hue ring. The smaller dials accept a drag without changing mode.
+Swipe a library page as a unit. Keep keyboard changes immediate and never
+commit an adjustment until release.

@@ -8,6 +8,7 @@
 	<link rel="stylesheet" href="control.css">
 	<link rel="stylesheet" href="control-catalogue.css">
 	<link rel="stylesheet" href="control-pages.css">
+	<link rel="stylesheet" href="control-wheel.css">
 	<script src="common.js"></script>
 </head>
 <body>
@@ -52,7 +53,7 @@
 					<span class="legend"><span>Palette</span><strong id="palette-name">—</strong></span>
 				</button>
 				<button id="paint" class="petal paint">
-					<span class="pigment"></span>
+					<span class="pigment"><i></i></span>
 					<span class="legend"><span>Color</span><strong id="color-readout"></strong></span>
 				</button>
 				<button id="tune" class="petal tune">
@@ -62,7 +63,7 @@
 				<section id="hub" aria-label="All lights">
 					<label class="rim" title="Drag around the ring to dim all lights">
 						<input id="brightness" aria-label="Brightness of all lights" type="range" min="1" max="255" value="128" disabled>
-						<span class="pointer"></span>
+						<span class="scale"></span><span class="pointer"></span>
 					</label>
 					<div class="switches">
 						<button id="undo" class="icon-button" aria-label="Undo" title="Undo"><svg aria-hidden="true" class="icon"><use href="#icon-undo"/></svg></button>
@@ -119,11 +120,17 @@
 					</div>
 
 					<section id="tuning" aria-label="Effect tuning">
-						<h2 id="current-effect"></h2>
-						<p id="strip-guide" hidden>This strip follows the scene. Choose an effect to control it separately.</p>
-						<div id="parameters"></div>
-						<button id="follow-scene-button" class="follow-button" hidden>Follow scene <svg aria-hidden="true" class="icon"><use href="#icon-chevron"/></svg></button>
-						<button id="advanced-button" class="advanced-button"><svg aria-hidden="true" class="icon"><use href="#icon-adjust"/></svg><span>More controls</span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
+						<div class="tune-display">
+							<div id="tune-monitor"></div>
+							<div id="samples" hidden></div>
+						</div>
+						<div class="tune-bank">
+							<h2 id="current-effect"></h2>
+							<p id="strip-guide" hidden>This strip follows the scene. Choose an effect to control it separately.</p>
+							<div id="parameters"></div>
+							<button id="follow-scene-button" class="follow-button" hidden>Follow scene <svg aria-hidden="true" class="icon"><use href="#icon-chevron"/></svg></button>
+							<button id="advanced-button" class="advanced-button"><svg aria-hidden="true" class="icon"><use href="#icon-adjust"/></svg><span>More controls</span><svg aria-hidden="true" class="icon chevron"><use href="#icon-chevron"/></svg></button>
+						</div>
 					</section>
 					<div id="advanced-controls" hidden>
 						<button id="orientation-button" class="full-row">Scene orientation <span id="orientation-name">0°</span></button><button id="segment-button" class="full-row">Segment controls <span>›</span></button><button id="timer-button" class="full-row">Sleep timer <span id="timer-name">Off</span></button><button id="sync-button" class="full-row" aria-pressed="false">Sync send <span id="sync-name">Off</span></button><button id="transition-button" class="full-row">Transition <span id="transition-name">—</span></button><button id="realtime-button" class="full-row">Realtime override <span id="realtime-name">—</span></button>
@@ -131,11 +138,27 @@
 
 				</fieldset>
 				<section id="commands" aria-label="Device menu">
-					<button id="preview-button"><svg class="icon" aria-hidden="true"><use href="#icon-path"/></svg>View lights</button>
-					<button id="presets-button"><svg class="icon" aria-hidden="true"><use href="#icon-presets"/></svg>Saved looks</button>
-					<button id="quick-save"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Save look</button>
-					<button id="settings-button">Settings</button>
-					<button id="info-button">About</button>
+					<button id="presets-button" class="petal">
+						<span class="prints" aria-hidden="true"><i></i><i></i><i></i></span>
+						<span class="legend"><strong>Saved looks</strong></span>
+					</button>
+					<button id="quick-save" class="petal">
+						<span class="exposure" aria-hidden="true"></span>
+						<span class="legend"><strong>Save look</strong></span>
+					</button>
+					<button id="settings-button" class="petal">
+						<span class="faders" aria-hidden="true"><i></i><i></i><i></i></span>
+						<span class="legend"><strong>Settings</strong></span>
+					</button>
+					<button id="info-button" class="petal">
+						<span class="pixels" aria-hidden="true"></span>
+						<span class="legend"><strong>About</strong></span>
+					</button>
+					<div id="menu-disc">
+						<strong id="menu-name"></strong>
+						<div id="menu-monitor"></div>
+						<button id="preview-button"><svg class="icon" aria-hidden="true"><use href="#icon-path"/></svg>View lights</button>
+					</div>
 				</section>
 				<section class="stage" aria-label="Live lighting preview">
 					<div class="stage-toolbar">

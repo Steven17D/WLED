@@ -11,6 +11,12 @@ same instrument fills the screen in portrait and landscape. The existing
 - Select Effect, Palette, Color or Tune to expand that corner into an editor.
   Choosing a look returns to the instrument. Back or Escape retraces the
   path through the menus and returns focus to the original control.
+- Drag either miniature dial directly to make a quick adjustment. Tap it to
+  see the full Tune controls. The live preview follows you into Tune, where
+  the Office rig also shows samples in physical strip order when space allows.
+  An empty strip has no available samples.
+- In Color, drag around the ring to choose hue. Move across the inner square
+  to set saturation and up or down to set brightness for that color.
 - Select the device name to view lights, load or save a look, open settings
   or check device information. View lights opens Room, Matrix and Strips.
 - Large collections and forms split into pages that fit the available space.
@@ -25,7 +31,8 @@ same instrument fills the screen in portrait and landscape. The existing
 - Drag a dial up or right to increase it. Hold Shift for fine adjustments,
   tap the scale to set a value or use arrow keys. A drag sends one command
   on release. These controls use the selected effect’s parameter names.
-- Press / to search. Use arrows to move through the library. Starred items
+- Swipe horizontally to turn a library page. Press / to search and use the
+  arrows to move through the library. Starred items
   are browser preferences and Recent lasts for the session.
 - Undo and redo track up to 30 confirmed lighting edits. Before replay the
   browser checks the latest controller state. A conflicting change clears

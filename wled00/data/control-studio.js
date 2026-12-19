@@ -97,6 +97,12 @@ function createEditHistory() {
 function createColorEditor(){
 	const editor=ui('color-editor'),plane=ui('color-plane'),strip=ui('hue-strip');
 	const [sat,val,hue]=editor.querySelectorAll('input');
+	const reading=node('span',undefined,'hue-reading'),levels=node('span',undefined,'sv-reading');
+	for(const label of [reading,levels]){
+		label.setAttribute('aria-hidden','true');
+		strip.append(label);
+	}
+	strip.title='Hue';
 	let h=0,s=0,v=0,gesture,owner;
 	const target=()=>segment()?.id+':'+model.color;
 	const current=()=>segment()?.col?.[model.color]||[0,0,0];
@@ -113,9 +119,10 @@ function createColorEditor(){
 		plane.style.setProperty('--sample',color);
 		plane.style.setProperty('--x',s*100+'%');
 		plane.style.setProperty('--y',(1-v)*100+'%');
-		strip.style.setProperty('--x',h/3.6+'%');
+		reading.textContent=Math.round(h)+'°';
 		plane.dataset.sat=sat.value=Math.round(s*100);
 		plane.dataset.val=val.value=Math.round(v*100);
+		levels.textContent='S '+sat.value+'%  V '+val.value+'%';
 		hue.value=Math.round(h);
 		for(const swatch of ui('color-swatches').children)swatch.setAttribute('aria-pressed',swatch.dataset.hex===color);
 		if(preview){
@@ -141,23 +148,41 @@ function createColorEditor(){
 	// A canceled gesture restores the latest controller state and never issues a write.
 	function finish(commit){
 		if(!gesture)return;
+		const start=gesture;
 		gesture=null;
 		if(!commit||owner!==target()||!model.online||model.pending){
+			// Neutral colors cannot encode the original hue during a canceled turn.
+			({h,s,v}=start);
 			sync(current(),!editor.hidden);
 			paint(true);
 		}else if(hex()!==colorHex(current()))sendColor(hex());
 	}
+	// Escape can dismiss the editor before the pointer has been released.
+	document.addEventListener('keydown',event=>{if(gesture&&event.key==='Escape')finish(false);});
+	// Match the hue gradient clockwise from red at twelve o'clock. Ignore
+	// the center so a finger crossing the plane doesn't flip hue by 180°.
+	function angle(event){
+		const box=strip.getBoundingClientRect();
+		const x=event.clientX-box.left-box.width/2,y=box.top+box.height/2-event.clientY;
+		const radius=Math.hypot(x,y)/box.width;
+		if(radius<.33||(!gesture&&radius>.51))return;
+		return (Math.atan2(x,y)*180/Math.PI+360)%360;
+	}
 	for(const surface of [plane,strip]){
 		function move(event){
 			if(gesture?.id!==event.pointerId)return;
-			const box=surface.getBoundingClientRect(),x=clamp((event.clientX-box.left)/box.width,0,1);
-			if(surface===strip)h=x*360;
-			else{s=x;v=clamp(1-(event.clientY-box.top)/box.height,0,1);}
+			if(surface===strip)h=angle(event)??h;
+			else{
+				const box=plane.getBoundingClientRect();
+				s=clamp((event.clientX-box.left)/box.width,0,1);
+				v=clamp(1-(event.clientY-box.top)/box.height,0,1);
+			}
 			paint(true);
 		}
 		surface.onpointerdown=event=>{
 			if(gesture||event.button!==0||sat.matches(':disabled'))return;
-			gesture={id:event.pointerId};
+			if(surface===strip&&angle(event)===undefined)return;
+			gesture={id:event.pointerId,h,s,v};
 			surface.setPointerCapture(event.pointerId);
 			move(event);
 		};

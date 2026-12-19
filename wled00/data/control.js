@@ -174,6 +174,21 @@ function renderStrips(strips) {
 		item.querySelector('small').textContent=`${path.len} LEDs`;
 		if(dock.children[index]!==item)dock.insertBefore(item,dock.children[index]);
 	});
+	// Show the physical paths beside the dials for the four-strip Office rig.
+	const samples=ui('samples'),layout=model.state.canvas;
+	samples.hidden=!officeRig(layout);
+	if(samples.hidden)return;
+	if(!samples.children.length){
+		for(const path of strips){
+			const row=node('div'),line=node('canvas');
+			line.width=48;line.height=1;
+			row.append(node('span',path.name),line);
+			samples.append(row);
+		}
+	}
+	for(const [i,row] of Array.from(samples.children).entries()){
+		row.firstChild.textContent=strips[i].name;
+	}
 }
 function renderParameters(seg){
 	const bank=ui('parameters'),signature=seg.id+':'+seg.fx;
@@ -476,6 +491,13 @@ function drawStripSamples(layout,visible,boost) {
 			const x=path.a[0]+t*(path.b[0]-path.a[0]),y=path.a[1]+t*(path.b[1]-path.a[1]);
 			ctx.fillStyle=`rgb(${frameColor(x,y,boost).join(',')})`;
 			ctx.fillRect(i,0,1,1);
+		}
+	}
+	if(ui('workspace').dataset.mode==='tune'&&!ui('samples').hidden){
+		for(let i=0;i<items.length;i++){
+			const ctx=ui('samples').children[i].lastChild.getContext('2d');
+			ctx.clearRect(0,0,48,1);
+			ctx.drawImage(items[i].querySelector('.strip-sample'),0,0);
 		}
 	}
 }

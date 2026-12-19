@@ -15,7 +15,7 @@ function createStudio(){
 		library.querySelector('.filters'),ui('short-filter'),pager);
 	library.prepend(head);
 	function pageKey(direction,label){
-		const key=button('',()=>turn(direction),'page-key');
+		const key=button('',event=>turn(direction,event.detail>0),'page-key');
 		key.append(icon('chevron'));
 		key.setAttribute('aria-label',label);
 		key.title=label;
@@ -97,8 +97,8 @@ function createStudio(){
 	function measure(){
 		const w=list.clientWidth,h=list.clientHeight;
 		if(!w||!h)return false;
-		const x=w<265?1:Math.max(2,Math.floor((w+12)/218));
-		const y=Math.max(1,Math.floor((h+8)/(h<240?80:w<480?105:134)));
+		const x=w<265?1:Math.max(2,Math.floor((w+12)/(h<300?178:252)));
+		const y=Math.max(1,Math.floor((h+8)/(h<290?90:w<480?140:166)));
 		if(columns===x&&capacity===x*y&&list.style.gridTemplateColumns)return false;
 		columns=x;
 		capacity=x*y;
@@ -133,9 +133,9 @@ function createStudio(){
 		scrub.disabled=count<=capacity;
 		scrub.setAttribute('aria-valuetext','Page '+scrub.value+' of '+scrub.max);
 		rangeProgress(scrub);
-		if(direction&&list.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+		if(direction&&list.animate&&!reduced.matches){
 			list.getAnimations().forEach(a=>a.cancel());
-			list.animate([{opacity:.45,transform:'translateX('+direction*18+'px)'},{opacity:1,transform:'none'}],
+			list.animate([{opacity:.45,transform:'translateX('+direction*48+'px)'},{opacity:1,transform:'none'}],
 				{duration:180,easing:'cubic-bezier(.23,1,.32,1)'});
 		}
 		paint();
@@ -145,11 +145,49 @@ function createStudio(){
 		const anchor=visible.find(item=>item.row.contains(document.activeElement));
 		show(anchor?found.indexOf(anchor):views[kind].offset);
 	}).observe(list);
-	function turn(step){
+	function turn(step,animate=true){
 		const offset=views[kind].offset+step*capacity;
 		if(offset<0||offset>=found.length)return;
-		show(offset,step);
+		show(offset,animate?step:0);
 	}
+	// Once a drag leaves the tap area, capture it on the grid. Releasing on a
+	// different thumbnail or returning to the original one must not apply a look.
+	const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+	let drag;
+	list.addEventListener('pointerdown',event=>{
+		if(!event.isPrimary||event.button!==0||!event.target.closest('.result'))return;
+		drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+	});
+	list.addEventListener('pointermove',event=>{
+		if(event.pointerId!==drag?.id)return;
+		const x=event.clientX-drag.x,y=event.clientY-drag.y;
+		if(!drag.locked){
+			if(Math.hypot(x,y)<9)return;
+			drag.locked=true;
+			list.setPointerCapture(event.pointerId);
+			list.getAnimations().forEach(a=>a.cancel());
+		}
+		if(!reduced.matches)list.style.transform='translateX('+clamp(x/3,-48,48)+'px)';
+	});
+	function release(event){
+		if(event.pointerId!==drag?.id)return;
+		const start=drag;
+		drag=null;
+		if(!start.locked)return;
+		const x=event.clientX-start.x,y=event.clientY-start.y;
+		const from=list.style.transform;
+		list.style.transform='';
+		const direction=x<0?1:-1;
+		if(event.type==='pointerup'&&Math.abs(x)>Math.max(40,Math.abs(y)*1.3)&&
+			(direction===1?next:prev).getAttribute('aria-disabled')!=='true'){
+			turn(direction);
+		}else if(from&&list.animate&&!reduced.matches){
+			list.animate([{transform:from},{transform:'none'}],{duration:180,easing:'cubic-bezier(.23,1,.32,1)'});
+		}
+	}
+	window.addEventListener('pointercancel',release);
+	list.addEventListener('lostpointercapture',event=>{if(event.target===list)release(event);});
+	window.addEventListener('pointerup',release);
 	function filter(reset=true,locate=false,direction=0){
 		const view=views[kind],query=view.query.trim().toLowerCase();
 		found=rows.filter(entry=>{
@@ -244,9 +282,9 @@ function createStudio(){
 		availability();
 		if(!matchMedia('(pointer: coarse)').matches)search.focus({preventScroll:true});
 	}
-	for(const tab of tabs)tab.onclick=()=>{
+	for(const tab of tabs)tab.onclick=event=>{
 		const nextKind=tab.dataset.page;
-		if(kind!==nextKind)open(nextKind,nextKind==='fx'?-1:1);
+		if(kind!==nextKind)open(nextKind,event.detail===0?0:nextKind==='fx'?-1:1);
 	};
 	for(const tab of filters)tab.onclick=()=>{views[kind].filter=tab.dataset.filter;filter();};
 	ui('short-filter').onchange=event=>{views[kind].filter=event.target.value;filter();};
