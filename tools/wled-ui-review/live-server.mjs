@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 const devicePort=Number(process.argv[2]);
 if(!Number.isInteger(devicePort)||devicePort<1||devicePort>65535)throw new Error('Pass the loopback port of an established device tunnel');
 const data=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../wled00/data');
-const assets={'/control':'control.htm','/control.htm':'control.htm','/control.css':'control.css','/control.js':'control.js','/control-previews.js':'control-previews.js'};
+const assets={'/control':'control.htm','/control.htm':'control.htm','/control.css':'control.css','/control.js':'control.js','/control-studio.js':'control-studio.js','/control-previews.js':'control-previews.js'};
 const server=http.createServer((request,response)=>{
 	const file=assets[new URL(request.url,'http://localhost').pathname];
 	if(file&&request.method==='GET'){response.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html','Cache-Control':'no-store'});response.end(fs.readFileSync(path.join(data,file)));return;}

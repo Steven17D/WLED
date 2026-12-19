@@ -41,6 +41,8 @@ rounded:
   thumbnail: 7px
   picker: 8px
   sample: 4px
+  key: 6px
+  row: 8px
 spacing:
   xs: 4px
   sm: 8px
@@ -66,7 +68,7 @@ components:
 ## Overview
 
 Operate mode. Keep the LED frame dominant so changes in the room are easy to
-compare with the preview. Use one uninterrupted work surface and a separate control rail.
+compare with the preview. Use a persistent library, a central stage and a mixer. On compact screens, keep the stage visible above a switchable editor.
 A quiet dot grid frames the lights without changing the pixels. Match the four strip indicators to the canvas paths.
 Keep the target visible when the controls scroll.
 
@@ -80,20 +82,35 @@ The scene supplies the strip colors. Effect thumbnails are reference images.
 ## Typography
 
 Use the existing platform font stack, compact labels, and tabular LED counts.
-Give device and target names priority over metadata.
+Give device and target names priority over metadata. Library names, tab
+titles, search and selection titles use the 1rem body scale. Use 600 weight
+for the active target and section titles. Filters and counts use the .85rem
+label scale. Short landscape screens use .8rem tool names to fit four equal
+touch targets. Use the 6px key radius for shortcut hints and library artwork.
 
 ## Layout & Spacing
 
 Keep the header and preview fixed. Use the available preview width to choose
 between one row of four strips and two rows of two. Use 44px touch controls.
-The inspector should start with the scene choices even at narrow widths.
+The inspector starts with the selected look. Controls follow the effect on
+small screens. Put four destinations within thumb reach. When space is tight
+let the mixer expand over the stage. Use the same library at every size.
+Reference thumbnails describe effects, while the mixer shows the selected
+RGB channels. The simulator approximates the scene and identifies itself.
 
-    device               brightness   power   presets   settings
-    scene / strips    paths    layout | target
-    LED frame                         | effect    palette
-                                      | color     channels
-    named strip controls              | parameters
-    preview status                    | command status
+    device                 brightness    power     save    presets    settings
+    effects / palettes   | scene / strips    layout | target     undo   redo
+    search and filters   | preview                  | look and color mixer
+    selectable rows      | numbered strips          | channels and parameters
+    starred and recent   | simulated or live status | confirmation and errors
+
+    compact editor     Tune     Color     Effects     Palettes
+
+Use the lilac accent on the selected tab, the selection background at low
+opacity on the playing row, and visible stars on saved browser favorites.
+Use 44px controls on touch screens. Color axes use the HSV color model.
+The mixer handle has a white outline over the selected color and a dark
+edge for contrast. The library uses 6px thumbnail corners and 8px row corners.
 
 ## Elevation & Depth
 
@@ -116,3 +133,4 @@ Keep the simulator label visible. Show sampled path colors only when fresh scene
 decorative graphics. Do not imply that simulated pixels represent an effect.
 Avoid focusing search automatically when a phone picker opens.
 Avoid wrapping the preview and its segmented controls in another rounded card.
+Avoid making every action in a long results list a separate Tab stop.
