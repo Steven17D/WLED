@@ -126,6 +126,10 @@ on return.
 
 ## Don'ts
 
+2026-12-19 GPT-6.3 Astra. Avoid a blank expanding mask covering the live
+room during a key change. Move each surface from its own bounds and let
+the physical wheel cut its silhouette through the moving keys.
+
 2026-12-19 GPT-6.3 Astra. Avoid placing labels directly over changing palette
 colors. Fade the artwork into the graphite underneath the legend. Check the
 second line of long names against the dial's curved edge, especially on
@@ -163,21 +167,25 @@ cubic-bezier(.23,1,.32,1) for small responses. Escape, keyboard navigation
 and reduced motion bypass the choreography. The same real controls must
 remain available in every case.
 
-Anchor the four device menus to their original corners. Carry the actual
-prints, exposure, faders and LED matrix into a 32px header slot. Use the
-control bounds to open the graphite surface with a rounded clip. Leave
-the room visible behind it. Round the corner facing the dial to 32px and
-the outer edges to 12px. Keep a 12px safe gap. Center the Scene picker
-and More controls on the actual key, constrained to the usable screen.
-Use 404px for scene and controller readings, 456px for More controls,
-496px for settings and 510px for saved looks where space permits. Reclaim
-the available width on short screens. Keep touch targets at least 44px.
-Use 2–12px gaps to pack related rows and reserve space for live samples.
+Make a device key the focused surface by redistributing the other three
+keys around the same live room. Keep the canvas and keys at full contrast.
+The physical key sits at the start of its own working surface. Press it or
+the live wheel to fold the controls back. A neighboring key trades places
+with the open one. Keep the other two keys stationary through that exchange.
+On small screens keep the wheel and keys together across the short edge.
+Use the instrument seams and 3vmin corners. Reserve 44px touch targets,
+a 48–104px key in the open face and 12–32px working insets. Keep a 12px
+safe gap around standalone forms. Keep the working brightness dial beside Adjust lights and the live
+tuning display beside More controls. Grow the face from its original key.
+Use 404px for scene and controller readings, 456px for More controls and
+496px for settings when shown independently. Keep 2–12px gaps inside
+related groups. A full change of device key takes 270ms. The live room
+and glyphs travel at their own proportions, never stretched to fit.
 Derive color from the live frame, real palette stops and saved selections.
 Avoid decorative telemetry or empty shapes in place of the menu on close.
 
-Use 600 weight for inset titles at 1.15–1.35rem and -0.045em tracking,
-and for controller values at 1.08rem and -0.03em tracking. Use 0.94rem
+Use 600 weight and -0.045em tracking for titles. Use 1.25–2.4rem on
+expanded keys and 1.15–1.35rem on standalone forms. Set controller values at 1.08rem and -0.03em tracking. Use 0.94rem
 for control labels, 12px corners for control groups, 14px for previews,
 and 24px for actions. Short landscape screens use 1rem inset titles.
 

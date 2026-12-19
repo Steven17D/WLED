@@ -79,13 +79,13 @@ async function send(body,description=model.info?.simulated?'Updated in simulator
 function change(body,description,verify) {send(body,description,verify).catch(()=>{});}
 function changeSegment(values,description) {const id=segment()?.id;if(id!==undefined)change({seg:[{id,...values}]},description);}
 // One dialog hosts menus and forms. Cleanup restores borrowed controls before any navigation.
-function clearSheet() {sheetVersion++;if(ui('sheet').sheetAnchor)ui('sheet').sheetAnchor.setAttribute('aria-expanded','false');const native=!!ui('sheet-body').querySelector('iframe');if(sheetCleanup){const cleanup=sheetCleanup;sheetCleanup=null;cleanup();}ui('sheet').querySelector(':scope > .sheet-actions')?.remove();ui('sheet-body').replaceChildren();resumePreview();if(native)refreshPalettes();}
+function clearSheet() {sheetVersion++;if(ui('sheet').sheetAnchor)ui('sheet').sheetAnchor.setAttribute('aria-expanded','false');const native=!!ui('sheet-body').querySelector('iframe');if(sheetCleanup){const cleanup=sheetCleanup;sheetCleanup=null;cleanup();}ui('sheet-face').querySelector(':scope > .sheet-actions')?.remove();ui('sheet-body').replaceChildren();resumePreview();if(native)refreshPalettes();}
 function openSheet(title,back,options={}) {
 	const dialog=ui('sheet'),wasOpen=dialog.open;
 	instrument.finish();
 	const entry=insets.capture(options.anchor);
 	if(!back&&wasOpen&&dialog.dataset.kind==='advanced')back=advancedSheet;
-	if(!wasOpen)sheetOpener=entry.trigger;
+	if(!wasOpen||entry.switching)sheetOpener=entry.trigger;
 	if(dialog.hasAttribute('data-closing')){
 		dialog.removeAttribute('data-closing');
 		dialog.inert=false;
@@ -106,7 +106,7 @@ function openSheet(title,back,options={}) {
 	insets.arrive(entry);
 	requestAnimationFrame(()=>{
 		if(!dialog.open||sheetVersion!==version)return;
-		if(!dialog.contains(document.activeElement)){
+		if(entry.switching||!dialog.contains(document.activeElement)){
 			const first=dialog.querySelector('.sheet-body input:enabled:not([type=hidden]), .sheet-body select:enabled, .sheet-body button:enabled');
 			(first||ui('sheet-close')).focus({preventScroll:true});
 		}
@@ -114,7 +114,7 @@ function openSheet(title,back,options={}) {
 	return ui('sheet-body');
 }
 // Actions remain reachable on every form page.
-function sheetActions(...actions) {const footer=node('div',undefined,'sheet-actions');footer.append(...actions);ui('sheet').append(footer);return footer;}
+function sheetActions(...actions) {const footer=node('div',undefined,'sheet-actions');footer.append(...actions);ui('sheet-face').append(footer);return footer;}
 function resumePreview(){transport.resumePreview();}
 function refreshPalettes(){if(model.online)loadPalettes().then(()=>render()).catch(()=>{});}
 function closeSheet(instant=false) {
@@ -383,7 +383,7 @@ async function loadPresets() {const version=++presetReadVersion,value=await api(
 function presetEntries() {return Object.entries(model.presets).filter(([id,value])=>Number(id)>0&&Number(id)<=250&&value&&typeof value==='object');}
 // Saved looks lead with their names and source metadata, with creation kept in a fixed footer.
 function presetSheet() {
-	const body=openSheet('Saved looks',null,{anchor:ui('presets-button'),kind:'presets'});body.classList.add('library-body');const version=sheetVersion,entries=presetEntries(),list=node('div',undefined,'preset-list');const context=node('div','Saved on '+(model.info?.name||'your controller'),'library-context');body.append(context,list);
+	const body=openSheet('Saved looks',null,{anchor:ui('presets-button'),kind:'presets'});body.classList.add('library-body');const version=sheetVersion,entries=presetEntries(),list=node('div',undefined,'preset-list');const context=node('div',model.info?.simulated?'Saved in simulator':'Saved on '+(model.info?.name||'your controller'),'library-context');body.append(context,list);
 	const remember=key=>presetBookmark={scroll:body.scrollTop,key};
 	for(const [id,preset] of entries){const title=preset.n||'Preset '+id,active=Number(id)===(Number.isInteger(model.state.pl)&&model.state.pl>=0?model.state.pl:model.state.ps),row=node('div',undefined,'preset-row');
 		const apply=button('',()=>{closeSheet();change({ps:Number(id),...(preset.playlist?{on:true}:{})},'Preset applied');},'preset-apply');apply.setAttribute('aria-label','Apply '+title);apply.setAttribute('aria-pressed',String(active));apply.title=title;
@@ -404,6 +404,10 @@ function presetSheet() {
 				badge.style.setProperty('--sample',paletteGradient(first.pal));
 				if(!description.includes(model.palettes[first.pal]))description.push(model.palettes[first.pal]);
 			}
+			// Edge of the print uses the stored color when no independent
+			// palette was saved. Never substitute the live segment color.
+			const rgb=first?.col?.[0];
+			if(!badge.style.getPropertyValue('--sample')&&Array.isArray(rgb)&&rgb.length>=3)badge.style.setProperty('--sample',colorHex(rgb));
 			if(Number.isInteger(preset.bri))description.push(percent(preset.bri));
 		}
 		copy.append(node('span',title,'preset-name'),node('small',description.join(' · ')||'Lighting preset','preset-description'));
@@ -615,7 +619,14 @@ function settingsSheet() {
 	for(const [name,indices,symbol] of [['Lighting',[0,4,10],'light'],['Connections',[1,2,3],'wireless'],['System',[5,6,7,8,9,11],'settings']]){const group=node('section',undefined,'settings-group'),heading=node('h3'),badge=node('span',undefined,'settings-category'),list=node('div',undefined,'settings-list');badge.dataset.category=name;badge.append(icon(symbol));heading.append(badge,node('span',name));
 		const info=model.info,count=info?.canvas?.physicalCount||info?.leds?.count;
 		const value=name==='Lighting'?count&&count+' LEDs':name==='Connections'?info?.wifi?.signal!=null&&info.wifi.signal+'% Wi-Fi':info?.ver&&'v'+info.ver;
-		if(value)heading.append(node('small',value));
+		if(value){
+			const reading=node('small',value);
+			if(name==='Connections'&&Number.isFinite(info.wifi.signal)){
+				reading.className='signal-reading';
+				reading.style.setProperty('--signal',clamp(info.wifi.signal,0,100)+'%');
+			}
+			heading.append(reading);
+		}
 		group.append(heading,list);
 		for(const index of indices){const [title,path]=settingsPages[index];if(path==='/settings/2D'&&!model.info?.leds?.matrix&&!model.state?.canvas)continue;const item=button('',()=>{settingsBookmark={scroll:body.scrollTop,path};nativeSheet(title,path);},'menu-row settings-row');item.dataset.path=path;item.append(node('span',title,'item-name'),icon('chevron','chevron'));list.append(item);}
 		if(name==='System')for(const [title,path,action] of [['Advanced JSON command','json',jsonSheet],['Classic WLED controls','/?native=1',()=>nativeSheet('WLED controls','/?native=1')]]){const item=button('',()=>{settingsBookmark={scroll:body.scrollTop,path};action();},'menu-row settings-row');item.dataset.path=path;item.append(node('span',title,'item-name'),icon('chevron','chevron'));list.append(item);}body.append(group);
@@ -631,7 +642,14 @@ ui('info-button').onclick=()=>{
 	device.append(node('strong',info.name||'WLED'),node('span',info.arch),node('span',info.simulated?'Simulator':'WLED'));
 	const metrics=node('div',undefined,'device-metrics');
 	for(const [label,value] of [['LEDs',info.canvas?.physicalCount||info.leds?.count],['FPS',info.leds?.fps??info.fps],['Wi-Fi',info.wifi?.signal!=null?info.wifi.signal+'%':null]]){
-		const metric=node('span');metric.append(node('strong',value??'—'),node('small',label));metrics.append(metric);
+		const metric=node('span');
+		const unit=node('small',label);
+		if(label==='Wi-Fi'&&Number.isFinite(info.wifi?.signal)){
+			unit.className='signal-reading';
+			unit.style.setProperty('--signal',clamp(info.wifi.signal,0,100)+'%');
+		}
+		metric.append(node('strong',value??'—'),unit);
+		metrics.append(metric);
 	}
 	const dl=node('dl');
 	for(const [title,value] of [['Firmware',info.ver],['Build',info.vid],['Uptime',Math.floor((info.uptime||0)/60)+' min'],['Free heap',(info.freeheap??'—')+' bytes'],['IP',info.ip||location.hostname],['MAC',info.mac]]){

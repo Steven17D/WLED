@@ -5,9 +5,11 @@
 // follows the source control while text and fields retain their natural size.
 function createInsets(){
 	const dialog=ui('sheet'),grip=dialog.querySelector('.sheet-header'),mark=ui('sheet-mark');
+	const face=ui('sheet-face'),device=createDeviceMenu(dialog,face,mark);
 	const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 	const ease='cubic-bezier(.32,.72,0,1)';
-	let trigger,origin,slot,pending,flight,slide,pointer=false;
+	let trigger,origin,pending,flight,slide,partner,pointer=false;
+	const seat=document.createComment('lighting control');
 	const box=element=>element?.getBoundingClientRect();
 	const center=(rect,axis)=>axis==='x'?rect.left+rect.width/2:rect.top+rect.height/2;
 	const motion=()=>pointer&&!reduced.matches&&!!dialog.animate;
@@ -22,130 +24,108 @@ function createInsets(){
 
 	function capture(anchor){
 		const key=trigger||anchor||document.activeElement;
-		// A fast preset response replaces the loading view before paint.
-		// Slower responses continue from the current surface, never replay
-		// the journey from the key.
 		const loading=dialog.open&&dialog.dataset.kind==='loading';
-		const root=!dialog.open||!!pending&&loading;
-		const row=!root&&!loading&&dialog.contains(key)&&!grip.contains(key)&&key.matches('button');
-		const start=box(row?key:dialog);
-		const artwork=loading&&!root&&slot&&box(mark);
-		if(artwork&&flight){
-			// getBoundingClientRect includes the translation but ignores the
-			// clip. Recover the visible bounds at this exact eased progress.
-			const p=flight.tracks[0].effect.getComputedTiming().progress??0;
-			const x=(start.width-flight.w)*(1-p)/2,y=(start.height-flight.h)*(1-p)/2;
-			start.x+=x;start.y+=y;
-			start.width-=2*x;start.height-=2*y;
+		const keyChange=device.capture(key);
+		if(keyChange){
+			cancel();
+			origin=key;
+			dialog.dataset.dock=key.id;
+			return keyChange;
 		}
+		// Keep the key and dial moving while the preset request completes.
+		if(loading&&device.active)return {trigger:origin,loading:true};
+		const root=!dialog.open;
+		const row=!root&&dialog.contains(key)&&!grip.contains(key)&&key.matches('button');
+		const start=box(row?key:dialog.hasAttribute('data-connected')?face:dialog);
 		const caption=row&&(key.querySelector('.item-name')?.textContent||key.firstChild?.textContent||key.getAttribute('aria-label'));
 		cancel();
-		if(!dialog.open){
+		if(root){
 			origin=key;
-			const art=origin?.querySelector('.prints,.faders,.pixels,.exposure');
-			if(art){
-				// Keep the original element, including the live matrix canvas.
-				// Its empty slot still tracks the key through rotation and resize.
-				slot=document.createElement('span');
-				slot.className=art.className;
-				slot.setAttribute('aria-hidden','true');
-				art.replaceWith(slot);
-				mark.style.setProperty('--spectrum',ui('commands').style.getPropertyValue('--spectrum'));
-				mark.append(art);
-				mark.hidden=false;
-				origin.setAttribute('data-unfolded','');
+			const panel=anchor===ui('target-button')?ui('hub'):trigger===ui('advanced-button')?document.querySelector('.tune-display'):null;
+			if(panel&&panel.clientWidth){
+				partner={panel,old:box(panel),button:box(key)};
+				panel.before(seat);
+				dialog.dataset.connected='pair';
+				dialog.append(panel);
 			}
 		}
 		dialog.dataset.dock=origin?.id||'';
 		dialog.toggleAttribute('data-motion',motion());
-		return {trigger:origin,root,start,caption,artwork};
+		return {trigger:origin,root,start,caption};
 	}
 	function place(){
-		const source=box(slot||origin);
-		if(!source?.width)return;
-		if(slot){
-			mark.style.setProperty('--art-size',source.width+'px');
-			mark.style.setProperty('--art-scale',mark.clientWidth/source.width);
-		}else{
-			for(const axis of ['x','y'])dialog.style.setProperty('--source-'+axis,center(source,axis)+'px');
-		}
+		if(device.active){device.sync();return;}
+		if(partner){draw();return;}
+		const source=box(origin);
+		if(source?.width)for(const axis of ['x','y'])dialog.style.setProperty('--source-'+axis,center(source,axis)+'px');
 	}
 	function cancel(){
 		cancelAnimationFrame(pending);
 		pending=null;
 		for(const a of flight?.tracks||[])a.cancel();
+		delete dialog.dataset.shifting;
 		dialog.querySelector('.inset-label')?.remove();
 		flight=null;
 		slide=null;
 	}
 	function restore(){
 		cancel();
-		if(slot){
-			slot.replaceWith(mark.firstElementChild);
-			origin.removeAttribute('data-unfolded');
-			mark.hidden=true;
-			slot=null;
+		device.restore();
+		if(partner){
+			seat.replaceWith(partner.panel);
+			delete dialog.dataset.connected;
+			partner=null;
+			draw();
 		}
 		origin=null;
 	}
-	// Clip a full-size surface about its center, then translate it to the
-	// key. The second transform keeps the artwork centered inside the moving
-	// aperture. Neither text nor the hit geometry gets stretched.
+	// Keep the same tracks for an opening, a close and a scrubbed return.
 	function sequence(entry,closing=false,scrub=false){
-		const source=entry.root?box(slot||origin):entry.start;
-		const end=box(dialog);
-		if(!source?.width||!end.width)return;
-		const dx=center(source,'x')-center(end,'x'),dy=center(source,'y')-center(end,'y');
-		const w=Math.min(end.width,source.width),h=Math.min(end.height,source.height);
-		const radius=Math.min(w,h)/2;
-		const round=entry.root&&(!slot||slot.classList.contains('exposure'));
-		const small='inset('+(end.height-h)/2+'px '+(end.width-w)/2+'px round '+(round?radius:12)+'px)';
-		const transform=(x,y)=>'translate('+x+'px,'+y+'px)';
 		const tracks=[];
 		const duration=closing||scrub ? 210 : entry.root ? 270 : 200;
-		// All measurements precede the first transform. Otherwise the
-		// parent's displacement would be counted twice on the first frame.
-		const icon=slot&&box(mark);
-		const label=entry.root&&!slot&&origin?.querySelector('span');
-		const title=ui('sheet-title');
-		const carry=icon&&(entry.artwork||entry.root&&source);
-		const shift=carry?center(carry,'y')-center(icon,'y')-dy:0;
-		const caption=label?.textContent||entry.caption;
 		function play(element,frames){
 			if(closing)frames.reverse();
 			const a=element.animate(frames,{duration,easing:scrub?'linear':ease,fill:'both'});
 			if(scrub){a.pause();a.currentTime=duration;}
 			tracks.push(a);
 		}
-		play(dialog,[{transform:transform(dx,dy),clipPath:small},
-			{transform:'none',clipPath:'inset(0px round '+getComputedStyle(dialog).borderRadius+')'}]);
-		if(carry){
-			const x=center(carry,'x')-center(icon,'x')-dx;
-			play(mark,[{transform:transform(x,shift)+' scale('+carry.width/icon.width+')'},{transform:'none'}]);
-		}else if(caption){
-			// Keep the Scene or Tune label in the center of the opening
-			// surface until the new title and its choices are readable.
-			const name=document.createElement('span');
-			name.setAttribute('aria-hidden','true');
-			name.className='inset-label';
-			name.textContent=caption;
-			name.style.maxWidth=w+'px';
-			if(label)name.style.fontSize=getComputedStyle(label).fontSize;
-			dialog.append(name);
-			play(name,[{opacity:1},{opacity:0,offset:closing ? .35 : .65},{opacity:0}]);
-		}
-		for(const el of [...dialog.children,...grip.children]){
-			if(el===grip||el.hidden||el.classList.contains('inset-label')||el===mark&&carry)continue;
-			// Let the rows follow the lower edge of the artwork so they stay
-			// legible during a partial fold without crossing the moving icon.
-			if(carry&&el===ui('sheet-body')){
-				play(el,[{opacity:0,transform:transform(0,shift+carry.height/2)},{opacity:1,transform:'none'}]);
-			}else{
-				const offset=carry&&el===title ? .9 : caption ? .42 : .15;
+		if(device.active&&entry.root){
+			device.compose(entry,play,closing);
+		}else{
+			const target=device.active||partner?face:dialog;
+			const source=entry.root?(partner?.button||box(origin)):entry.start;
+			if(partner&&entry.root){
+				const {panel,old}=partner,now=box(panel);
+				const x=center(old,'x')-center(now,'x'),y=center(old,'y')-center(now,'y');
+				play(panel,[{transform:'translate('+x+'px,'+y+'px) scale('+old.width/now.width+')'},{transform:'none'}]);
+			}
+			const end=box(target);
+			if(!source?.width||!end.width)return;
+			const dx=center(source,'x')-center(end,'x'),dy=center(source,'y')-center(end,'y');
+			const w=Math.min(end.width,source.width),h=Math.min(end.height,source.height);
+			const radius=entry.root?Math.min(w,h)/2:12;
+			const small='inset('+(end.height-h)/2+'px '+(end.width-w)/2+'px round '+radius+'px)';
+			play(target,[{transform:'translate('+dx+'px,'+dy+'px)',clipPath:small},
+				{transform:'none',clipPath:'inset(0px round '+getComputedStyle(target).borderRadius+')'}]);
+			const label=entry.root&&origin?.querySelector('span');
+			const caption=label?.textContent||entry.caption;
+			if(caption){
+				const name=document.createElement('span');
+				name.setAttribute('aria-hidden','true');
+				name.className='inset-label';
+				name.textContent=caption;
+				name.style.maxWidth=w+'px';
+				if(label)name.style.fontSize=getComputedStyle(label).fontSize;
+				target.append(name);
+				play(name,[{opacity:1},{opacity:0,offset:closing ? .35 : .65},{opacity:0}]);
+			}
+			const offset=caption ? .42 : .15;
+			for(const el of [...face.children,...grip.children]){
+				if(el===grip||el.hidden||el.classList.contains('inset-label')||el.id==='key-skin')continue;
 				play(el,[{opacity:0},{opacity:0,offset:closing?1-offset:offset},{opacity:1}]);
 			}
 		}
-		flight={tracks,root:entry.root,duration,w,h};
+		flight={tracks,root:entry.root&&!entry.switching,duration};
 		return flight;
 	}
 	function watch(run,done){
@@ -158,6 +138,7 @@ function createInsets(){
 	}
 	function arrive(entry){
 		place();
+		if(entry.loading)return;
 		// Wait until the form builder and page fitting have finished.
 		pending=requestAnimationFrame(()=>{
 			pending=null;
@@ -183,7 +164,16 @@ function createInsets(){
 		const done=flight?.done;
 		cancel();
 		if(done)done();
-		else if(dialog.open)place();
+		else if(dialog.open){
+			if(device.active){device.resize();return;}
+			if(partner){
+				seat.after(partner.panel);
+				partner.old=box(partner.panel);
+				partner.button=box(origin);
+				dialog.append(partner.panel);
+			}
+			place();
+		}
 	}
 	window.addEventListener('resize',settleLayout);
 	reduced.addEventListener('change',settleLayout);

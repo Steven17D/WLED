@@ -8,7 +8,7 @@ same instrument fills the screen in portrait and landscape. The existing
 
 - Drag around the ring to dim all lights. Power, undo and redo sit above
   the live preview. The target button below it opens the scene and strip
-  picker. Each strip shows a sample of its lights when data is available.
+  picker. The dial stays live while you pick a strip. Each strip shows a sample of its lights when data is available.
 - Select Effect, Palette, Color or Tune to expand that corner into an editor.
   Choosing a look returns to the instrument. Back or Escape retraces the
   path through the menus and returns focus to the original control.
@@ -17,12 +17,16 @@ same instrument fills the screen in portrait and landscape. The existing
 - Drag either miniature dial directly to make a quick adjustment. Tap it to
   see the full Tune controls. The live preview follows you into Tune, where
   the Office rig also shows samples in physical strip order when space allows.
-  An empty strip has no available samples.
+  An empty strip has no available samples. More controls keeps the Tune
+  preview beside the available adjustments.
 - In Color, drag around the ring to choose hue. Move across the inner square
   to set saturation and up or down to set brightness for that color.
 - Select the device name to view lights, load or save a look, open settings
   or check device information. Each corner opens inward, carrying its
-  artwork into the menu. View lights opens Room, Matrix and Strips.
+  artwork into the menu. Tap a neighboring key to switch directly. While
+  editing a form or viewing a native settings page, the other keys are
+  dimmed to prevent accidental navigation. Tap the open key or the live
+  wheel to fold it back. View lights opens Room, Matrix and Strips.
 - The effect and palette grids fit more choices on wider screens. Effects
   without a preview show their firmware number alongside the name.
 - Large collections and forms split into pages that fit the available space.

@@ -29,7 +29,10 @@
 	// the entire playlist step and its timing controls.
 	const short=matchMedia('(min-width: 480px) and (max-height: 480px)');
 	function place(){
-		if(short.matches)document.getElementById('sheet-close').before(pager);
+		if(short.matches){
+			const close=document.getElementById('sheet-close'),header=sheet.querySelector('.sheet-header');
+			header.insertBefore(pager,header.contains(close)?close:null);
+		}
 		else body.after(pager);
 	}
 	place();
@@ -158,7 +161,8 @@
 	});
 	const observer=new MutationObserver(()=>layout());
 	observer.observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden']});
-	observer.observe(sheet,{childList:true,attributes:true,attributeFilter:['open']});
+	observer.observe(sheet,{attributes:true,attributeFilter:['open']});
+	observer.observe(document.getElementById('sheet-face'),{childList:true});
 	window.addEventListener('resize',()=>layout());
 })();
 // AI: end

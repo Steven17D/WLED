@@ -348,7 +348,8 @@ function createInstrument(){
 		const seg=segment();
 		if(!seg)return;
 		const count=model.state.canvas?.physicalCount??model.info?.leds?.count;
-		setText('led-total',count?count+' LEDs':'Controller');
+		ui('menu-disc').toggleAttribute('data-simulated',!!model.info?.simulated);
+		setText('led-total',model.info?.simulated?'Simulator':count?count+' LEDs':'Controller');
 		setText('menu-chip',model.info?.arch||'WLED');
 		setText('save-source',ui('effect-name').textContent);
 		ui('save-source').title=ui('effect-name').textContent;

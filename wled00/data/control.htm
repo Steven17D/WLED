@@ -9,6 +9,7 @@
 	<link rel="stylesheet" href="control-catalogue.css">
 	<link rel="stylesheet" href="control-pages.css">
 	<link rel="stylesheet" href="control-wheel.css">
+	<link rel="stylesheet" href="control-device.css">
 	<link rel="stylesheet" href="control-art.css">
 	<script src="common.js"></script>
 </head>
@@ -176,7 +177,7 @@
 			<div class="feedback"><span id="command-status" role="status" aria-live="polite">Connecting…</span><button id="retry" hidden>Reconnect</button></div>
 		</div>
 	</main>
-	<dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-header"><button id="sheet-back" class="icon-button" aria-label="Back" hidden><svg aria-hidden="true" class="icon"><use href="#icon-back"/></svg></button><span id="sheet-mark" aria-hidden="true" hidden></span><h2 id="sheet-title"></h2><button id="sheet-close" class="icon-button" aria-label="Close" title="Close"><svg aria-hidden="true" class="icon"><use href="#icon-close"/></svg></button></div><div id="sheet-body" class="sheet-body"></div></dialog>
+	<dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-face"><div id="key-skin" aria-hidden="true"></div><div class="sheet-header"><button id="sheet-back" class="icon-button" aria-label="Back" hidden><svg aria-hidden="true" class="icon"><use href="#icon-back"/></svg></button><span id="sheet-mark" hidden></span><h2 id="sheet-title"></h2><button id="sheet-close" class="icon-button" aria-label="Close" title="Close"><svg aria-hidden="true" class="icon"><use href="#icon-close"/></svg><span>Back</span></button></div><div id="sheet-body" class="sheet-body"></div></div></dialog>
 	<!-- AI: end -->
 	<script src="control-previews.js"></script>
 	<script src="control-room.js"></script>
@@ -185,6 +186,7 @@
 	<script src="control-pages.js"></script>
 	<script src="control-catalogue.js"></script>
 	<script src="control-art.js"></script>
+	<script src="control-device.js"></script>
 	<script src="control-insets.js"></script>
 	<script src="control-motion.js"></script>
 	<script src="control.js"></script>
