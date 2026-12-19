@@ -1,10 +1,57 @@
 # Canvas control interface
 
-`/control` is a device-hosted, dependency-free dark website. It fills the viewport
-with a responsive page header and preview/control columns, bounded to a
-1440-pixel content width. The document stays fixed while controls and dialogs
-scroll within their own regions. The existing `/` and `/canvas` interfaces remain
-available.
+`/control` is a device-hosted, dependency-free lighting controller. The
+same instrument fills the screen in portrait and landscape. The existing
+`/` and `/canvas` interfaces remain available.
+
+## Using the controller
+
+- Drag around the ring to dim all lights. Power, undo and redo sit above
+  the live preview. The target button below it opens the scene and strip
+  picker. The dial stays live while you pick a strip. Each strip shows a sample of its lights when data is available.
+- Select Effect, Palette, Color or Tune to expand that corner into an editor.
+  Choosing a look returns to the instrument. Back or Escape retraces the
+  path through the menus and returns focus to the original control.
+  With motion enabled, drag Back to preview the return. Release after a
+  short pull to stay in the editor or pull farther to go back.
+- Drag either miniature dial directly to make a quick adjustment. Tap it to
+  see the full Tune controls. The live preview follows you into Tune, where
+  the Office rig also shows samples in physical strip order when space allows.
+  An empty strip has no available samples. More controls keeps the Tune
+  preview beside the available adjustments.
+- In Color, drag around the ring to choose hue. Move across the inner square
+  to set saturation and up or down to set brightness for that color.
+- Select the device name to view lights, load or save a look, open settings
+  or check device information. Each corner opens inward, carrying its
+  artwork into the menu. Tap a neighboring key to switch directly. While
+  editing a form or viewing a native settings page, the other keys are
+  dimmed to prevent accidental navigation. Tap the open key or the live
+  wheel to fold it back. View lights opens Room, Matrix and Strips.
+- The effect and palette grids fit more choices on wider screens. Effects
+  without a preview show their firmware number alongside the name.
+- Large collections and forms split into pages that fit the available space.
+  Swipe sideways on a menu page or use Previous and Next. With motion
+  enabled, pull down on the header to fold a menu back into its key.
+  Release a short pull to keep it open. Forms
+  keep their explicit close controls so a drag cannot discard edits.
+  Native firmware pages and the raw JSON text field keep their own scrolling.
+  Reduced motion skips the expansion and return animations.
+- Room is an illustration for the four named Office paths (Light Bar, Desk,
+  Left Monitor and Right Monitor). It estimates spill from the sampled colors.
+  Unknown configurations open on Matrix. Use Matrix for raw frame placement
+  and Strips for sampled paths. Opening Layout leaves the illustration.
+- Tap a fixture or use the target menu to choose a strip. A dark fixture can
+  mean the scene has no samples for an independent effect.
+- Drag a dial up or right to increase it. Hold Shift for fine adjustments,
+  tap the scale to set a value or use arrow keys. A drag sends one command
+  on release. These controls use the selected effect’s parameter names.
+- Swipe horizontally to turn a library page. Press / to search and use the
+  arrows to move through the library. Starred items
+  are browser preferences and Recent lasts for the session.
+- Undo and redo track up to 30 confirmed lighting edits. Before replay the
+  browser checks the latest controller state. A conflicting change clears
+  history. The check and write are separate requests. Preset management,
+  raw JSON and layout changes stay outside this history.
 
 ## Controls and data
 
@@ -34,13 +81,12 @@ are identified explicitly because the matrix frame cannot report their separate
 physical output. The viewer does not synthesize those pixels.
 
 Palette thumbnails use `/json/palx` stop positions, including custom palettes
-and current color-derived palettes. Twenty-five effect thumbnails are embedded
-reference stills from the pinned MIT-licensed WLED-Utils data used in the design
-review. Other effects use a neutral icon. Reference thumbnails do not claim to
-show the current palette, speed or effect frame; all controller effects remain
-selectable, and the live scene shows controller frames.
+and current color-derived palettes. The library combines original effect artwork,
+embedded stills from pinned MIT-licensed WLED-Utils data, and a neutral
+icon when no artwork exists. These are browsing aids. They do not represent
+the current speed, palette or device output.
 
-## Design and interaction refinement
+## Earlier design and interaction refinement
 
 The October 10 refinement uses one content surface, a restrained system-font
 hierarchy and brighter temporary surfaces. Room-wide power and brightness stay
