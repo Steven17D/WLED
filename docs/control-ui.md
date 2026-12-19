@@ -21,10 +21,14 @@ same instrument fills the screen in portrait and landscape. The existing
 - In Color, drag around the ring to choose hue. Move across the inner square
   to set saturation and up or down to set brightness for that color.
 - Select the device name to view lights, load or save a look, open settings
-  or check device information. View lights opens Room, Matrix and Strips.
+  or check device information. Each corner opens inward, carrying its
+  artwork into the menu. View lights opens Room, Matrix and Strips.
+- The effect and palette grids fit more choices on wider screens. Effects
+  without a preview show their firmware number alongside the name.
 - Large collections and forms split into pages that fit the available space.
   Swipe sideways on a menu page or use Previous and Next. With motion
-  enabled, pull down on the header to dismiss navigation menus. Forms
+  enabled, pull down on the header to fold a menu back into its key.
+  Release a short pull to keep it open. Forms
   keep their explicit close controls so a drag cannot discard edits.
   Native firmware pages and the raw JSON text field keep their own scrolling.
   Reduced motion skips the expansion and return animations.

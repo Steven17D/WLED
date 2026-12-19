@@ -137,6 +137,9 @@ colored halos on the master pointer and power key.
 2026-12-19 GPT-6.3 Astra. Avoid shrinking editor readings into the small
 control. Keep the selected pigment visible until the editing plane takes over.
 
+2026-12-19 GPT-6.3 Astra. Avoid a uniformly rounded popup on keys that
+meet the dial. Give the edge facing the dial the deeper curve.
+
 ## Continuous controls
 
 Operate mode. Keep the same live room when moving among the instrument,
@@ -154,17 +157,34 @@ Operate mode. Preserve a stable visual reference throughout a change of
 mode. Move the actual knob, lens and canvas along the shortest path to their
 new bounds. Keep labels at natural proportions. Let the four corners part
 to reveal the room and its menus. Use 290ms for a complete change of mode,
-210ms for opening a dialog and 160ms for closing it. Motion begins with
+270ms to open an inset, 210ms to fold it back and 200ms to enter a row. Motion begins with
 the gesture and decelerates with cubic-bezier(.32,.72,0,1). Use
 cubic-bezier(.23,1,.32,1) for small responses. Escape, keyboard navigation
 and reduced motion bypass the choreography. The same real controls must
 remain available in every case.
 
-Give inset menus the instrument's graphite finish and inset measurements.
+Anchor the four device menus to their original corners. Carry the actual
+prints, exposure, faders and LED matrix into a 32px header slot. Use the
+control bounds to open the graphite surface with a rounded clip. Leave
+the room visible behind it. Round the corner facing the dial to 32px and
+the outer edges to 12px. Keep a 12px safe gap. Center the Scene picker
+and More controls on the actual key, constrained to the usable screen.
+Use 404px for scene and controller readings, 456px for More controls,
+496px for settings and 510px for saved looks where space permits. Reclaim
+the available width on short screens. Keep touch targets at least 44px.
+Use 2–12px gaps to pack related rows and reserve space for live samples.
 Derive color from the live frame, real palette stops and saved selections.
 Avoid decorative telemetry or empty shapes in place of the menu on close.
 
-Use 600 weight for inset titles at 1.35–1.8rem and -0.045em tracking,
-and for controller values at 1.2rem and -0.03em tracking. Use 0.94rem
+Use 600 weight for inset titles at 1.15–1.35rem and -0.045em tracking,
+and for controller values at 1.08rem and -0.03em tracking. Use 0.94rem
 for control labels, 12px corners for control groups, 14px for previews,
 and 24px for actions. Short landscape screens use 1rem inset titles.
+
+
+Use 48px light rows, 56px advanced keys and 4px seams. Allow 6px above
+and below the header and footer, 12px at their sides. Shift settings to
+three or more columns where the labels fit. At narrow widths the library
+search and filters share two rows. Library art uses 14px corners with
+0.87–1.2rem labels and 44px controls. Show firmware effect numbers when
+artwork is unavailable.

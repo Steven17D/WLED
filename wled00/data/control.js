@@ -80,14 +80,13 @@ function change(body,description,verify) {send(body,description,verify).catch(()
 function changeSegment(values,description) {const id=segment()?.id;if(id!==undefined)change({seg:[{id,...values}]},description);}
 // One dialog hosts menus and forms. Cleanup restores borrowed controls before any navigation.
 function clearSheet() {sheetVersion++;if(ui('sheet').sheetAnchor)ui('sheet').sheetAnchor.setAttribute('aria-expanded','false');const native=!!ui('sheet-body').querySelector('iframe');if(sheetCleanup){const cleanup=sheetCleanup;sheetCleanup=null;cleanup();}ui('sheet').querySelector(':scope > .sheet-actions')?.remove();ui('sheet-body').replaceChildren();resumePreview();if(native)refreshPalettes();}
-function placeSheet(anchor) {const dialog=ui('sheet');if(!anchor){for(const key of ['--sheet-left','--sheet-top','--sheet-width'])dialog.style.removeProperty(key);return;}const rect=anchor.getBoundingClientRect(),width=Math.min(380,innerWidth-32),height=Math.min(dialog.getBoundingClientRect().height||500,innerHeight-32),beside=anchor.closest('.inspector')&&rect.left-width-12>=16,left=clamp(beside?rect.left-width-12:rect.right-width,16,innerWidth-width-16),top=clamp(beside?rect.top-24:rect.bottom+10,16,Math.max(16,innerHeight-height-16));dialog.style.setProperty('--sheet-width',width+'px');dialog.style.setProperty('--sheet-left',left+'px');dialog.style.setProperty('--sheet-top',top+'px');}
 function openSheet(title,back,options={}) {
 	const dialog=ui('sheet'),wasOpen=dialog.open;
-	const returning=document.activeElement===ui('sheet-back');
+	instrument.finish();
+	const entry=insets.capture(options.anchor);
 	if(!back&&wasOpen&&dialog.dataset.kind==='advanced')back=advancedSheet;
-	if(!wasOpen)sheetOpener=document.activeElement?.matches('button')?document.activeElement:options.anchor;
+	if(!wasOpen)sheetOpener=entry.trigger;
 	if(dialog.hasAttribute('data-closing')){
-		instrument.cancelPanel();
 		dialog.removeAttribute('data-closing');
 		dialog.inert=false;
 	}
@@ -95,21 +94,18 @@ function openSheet(title,back,options={}) {
 	const version=sheetVersion;
 	ui('sheet-title').textContent=title;
 	ui('sheet-body').className='sheet-body';
-	dialog.dataset.presentation='sheet';
 	dialog.dataset.kind=options.kind||'form';
 	dialog.sheetAnchor=options.anchor||null;
 	if(options.anchor){
 		options.anchor.setAttribute('aria-haspopup','dialog');
 		options.anchor.setAttribute('aria-expanded','true');
 	}
-	placeSheet(options.anchor);
 	ui('sheet-back').hidden=!back;
 	ui('sheet-back').onclick=back||null;
 	if(!wasOpen)dialog.showModal();
-	instrument.arrive(dialog,sheetOpener,wasOpen,returning);
+	insets.arrive(entry);
 	requestAnimationFrame(()=>{
 		if(!dialog.open||sheetVersion!==version)return;
-		if(dialog.sheetAnchor)placeSheet(dialog.sheetAnchor);
 		if(!dialog.contains(document.activeElement)){
 			const first=dialog.querySelector('.sheet-body input:enabled:not([type=hidden]), .sheet-body select:enabled, .sheet-body button:enabled');
 			(first||ui('sheet-close')).focus({preventScroll:true});
@@ -127,7 +123,7 @@ function closeSheet(instant=false) {
 	sheetVersion++;
 	dialog.setAttribute('data-closing','');
 	dialog.inert=true;
-	instrument.depart(dialog,sheetOpener,()=>{
+	insets.depart(()=>{
 		dialog.close();
 		dialog.removeAttribute('data-closing');
 		dialog.inert=false;
@@ -352,7 +348,7 @@ ui('timer-button').onclick=()=>{
 };
 // Native segment fields retain their firmware meanings and capabilities.
 function segmentSheet(item=segment(),creating=false,back=advancedSheet) {
-	const body=openSheet(creating?'New segment':'Segment controls',back), fields={};
+	const body=openSheet(creating?'New segment':'Segment controls',back,{kind:'segment'}), fields={};
 	const name=input('text',item.n||'');name.maxLength=32;body.append(label('Name',name));
 	const row=node('div',undefined,'row');for(const [key,title,min,max] of [['bri','Brightness',1,255],['grp','Grouping',1,255],['spc','Spacing',0,255],['of','Offset',0,65535],['set','Set',0,3]]){fields[key]=input('number',item[key]??(key==='bri'?255:key==='grp'?1:0),min,max);row.append(label(title,fields[key]));}body.append(row);
 	const protectedBounds=model.state.canvas?.enabled;const bounds=node('div',undefined,'row');for(const [key,title] of [['start','Start LED'],['stop','Stop LED'],...('stopY' in item?[['startY','Start Y'],['stopY','Stop Y']]:[])]){fields[key]=input('number',item[key]??0,0,65535);fields[key].disabled=!!protectedBounds;bounds.append(label(title,fields[key]));}body.append(bounds);if(protectedBounds)body.append(note('Canvas manages segment bounds. Edit physical paths in Layout.'));
@@ -425,7 +421,7 @@ ui('presets-button').onclick=()=>openPresets(false);
 async function openPresets(save) {
 	presetBookmark=null;
 	const anchor=ui(save?'quick-save':'presets-button');
-	openSheet('Saved looks',null,{anchor,kind:'presets'}).append(note('Loading saved looks…'));
+	openSheet(save?'Save current look':'Saved looks',null,{anchor,kind:'loading'}).append(note('Loading saved looks…'));
 	const version=sheetVersion;
 	try{
 		await loadPresets();
@@ -793,6 +789,7 @@ const editHistory=createEditHistory();
 const renderColorEditor=createColorEditor();
 const studio=createStudio();
 const instrument=createInstrument();
+const insets=createInsets();
 const transport=createControlTransport({
 	model,history:editHistory,receive,draw,
 	busy(value){ui('retry').disabled=value;},
@@ -813,5 +810,5 @@ connection(false);
 transport.start();
 window.addEventListener('pagehide',transport.stop);
 window.addEventListener('pageshow',event=>{if(event.persisted)transport.start();});
-window.addEventListener('resize',()=>{draw();if(ui('sheet').open&&ui('sheet').sheetAnchor)placeSheet(ui('sheet').sheetAnchor);});
+window.addEventListener('resize',draw);
 // AI: end

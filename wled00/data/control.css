@@ -15,7 +15,6 @@
 	--accent: #ff8151;
 	--selection: #63331f;
 	--track: var(--accent);
-	--sheet-width: 390px;
 	--control-radius: 10px;
 	--space: 8px;
 	--hit: 44px;
@@ -169,17 +168,9 @@ dialog {
 	box-shadow: 0 24px 80px #0008;
 }
 dialog[open] { display: flex; flex-direction: column; }
-dialog::backdrop { background: #070d1b55; }
-dialog[data-presentation=popover] {
-	width: var(--sheet-width, 390px); left: var(--sheet-left); top: var(--sheet-top); margin: 0;
-	max-height: min(540px, calc(100% - 40px));
-	border-radius: 12px;
-}
-dialog[data-presentation=popover]::backdrop { background: #00000017; backdrop-filter: none; }
-.sheet-header { display: flex; align-items: center; gap: 8px; padding: 16px 18px 12px; flex-shrink: 0; }
+.sheet-header { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .sheet-header h2 { flex: 1; padding-left: 3px; }
-.sheet-header .icon-button { width: 32px; height: 32px; min-height: 32px; padding: 7px; background: #ffffff06; color: var(--secondary); }
-.sheet-header .icon { width: 16px; height: 16px; }
+.sheet-header .icon-button { padding: 7px; color: var(--secondary); }
 .sheet-body { padding: 8px 21px 22px; overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
 .sheet-body.frame-body { padding: 0; height: min(610px, calc(100dvh - 160px)); overflow: hidden; }
 .sheet-body iframe { display: block; border: 0; width: 100%; height: 100%; background: #202127; }
@@ -211,8 +202,7 @@ dialog[data-presentation=popover]::backdrop { background: #00000017; backdrop-fi
 .settings-group { margin-bottom: 23px; }
 .settings-group:last-child { margin-bottom: 0; }
 .settings-group h3 { display: flex; align-items: center; gap: 8px; margin: 0 7px 9px; font-size: .95rem; font-weight: 600; color: #e3e3eb; }
-.settings-category { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 6px; color: #fff; background: linear-gradient(#3ea5ff,#0075ed); box-shadow: inset 0 1px 0 #ffffff40; }
-.settings-category .icon { width: 15px; height: 15px; }
+.settings-category { display: grid; place-items: center; height: 23px; }
 .settings-category[data-category=Lighting] { background: linear-gradient(#ffba57,#e88409); }
 .settings-category[data-category=System] { background: linear-gradient(#96979f,#696b77); }
 .settings-list { border-radius: 12px; background: #ffffff06; overflow: hidden; }
@@ -412,10 +402,7 @@ dialog[data-presentation=popover]::backdrop { background: #00000017; backdrop-fi
 .thumbnail.cover img { filter: none; transform: none; }
 .thumbnail:not(.cover)::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle,transparent 1px,#0003 1.6px) 0 0/4px 4px; }
 @media (max-width: 600px) {
-	dialog[data-presentation=popover]::backdrop { background: #070d1b55; }
-	.sheet-header { padding: 15px 17px 11px; }
-	.sheet-header h2 { font-size: 1.15rem; }
-	.sheet-header .icon-button { width: 44px; height: 44px; min-height: 44px; padding: 13px; }
+	.sheet-header .icon-button { padding: 13px; }
 	.sheet-body { padding-inline: 19px; }
 	.sheet-body label, .sheet-body input, .sheet-body select, .sheet-body .full-row { font-size: 1rem; }
 	.sheet-body button, .sheet-actions button { min-height: 44px; }
@@ -595,8 +582,6 @@ body { background: var(--stage); }
 	.stage-actions .icon { display: none; }
 	.stage-caption { flex-direction: column; align-items: start; }
 }
-dialog { border-radius: 24px; }
-dialog::backdrop { background: #050607bc; }
 /* Variable artwork recedes beneath the label at both ends. */
 .palette::before,.effect::before { content:""; position:absolute; z-index:1; inset:0; pointer-events:none; background: linear-gradient(transparent 52%,color-mix(in srgb,var(--stage) 96%,transparent) 81%); }
 .effect::before { transform: rotate(180deg); }
@@ -804,9 +789,9 @@ dialog::backdrop { background: #050607bc; }
 	#commands small { display: none; }
 }
 @media (prefers-reduced-motion:no-preference) {
-	#sheet::backdrop { background: #050607b8; backdrop-filter: blur(5px); transition: background-color 160ms; }
+	#sheet[data-motion]::backdrop { transition: background-color 210ms; }
 	#sheet[data-closing]::backdrop { background: transparent; }
-	@starting-style { #sheet::backdrop { background: transparent; } }
+	@starting-style { #sheet[data-motion]::backdrop { background: transparent; } }
 	.petal:active { filter: brightness(1.1); }
 	#commands .prints i,.faders i,.exposure,.pixels { transition: translate 180ms cubic-bezier(.23,1,.32,1),scale 180ms cubic-bezier(.23,1,.32,1); }
 	#commands .petal:active :is(.prints i,.exposure,.pixels,.faders i) { scale: .94; }

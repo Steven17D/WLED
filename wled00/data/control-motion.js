@@ -224,72 +224,6 @@ function createInstrument(){
 			event.preventDefault();back(true);
 		}
 	});
-	// Native dialogs own focus, validation and Escape. Keep their contents in
-	// place until dismissal finishes, including interrupted open/close pairs.
-	let panelMotion,pointer=false;
-	document.addEventListener('pointerdown',()=>pointer=true,true);
-	document.addEventListener('keydown',()=>pointer=false,true);
-	const dialog=ui('sheet'),grip=dialog.querySelector('.sheet-header');
-	let slide;
-	grip.onpointerdown=event=>{
-		if(!event.isPrimary||event.button!==0||event.target.closest('button')||reduced.matches||!dialog.animate)return;
-		// Only navigation lists support pull-to-dismiss. Don't accidentally
-		// discard unsaved input, a native form or a layout draft.
-		if(!['target','settings','advanced','presets','info'].includes(dialog.dataset.kind))return;
-		slide={id:event.pointerId,y:event.clientY,distance:0};
-		grip.setPointerCapture(event.pointerId);
-	};
-	grip.onpointermove=event=>{
-		if(event.pointerId!==slide?.id)return;
-		slide.distance=Math.max(0,event.clientY-slide.y);
-		if(slide.distance<4&&!dialog.style.translate)return;
-		dialog.style.translate='0 '+Math.min(slide.distance*.85,170)+'px';
-	};
-	function settle(event){
-		if(event.pointerId!==slide?.id)return;
-		const commit=event.type==='pointerup'&&slide.distance>Math.min(88,dialog.offsetHeight*.25);
-		const distance=dialog.style.translate;
-		slide=null;
-		if(commit){closeSheet();return;}
-		dialog.style.translate='';
-		if(distance)dialog.animate([{translate:distance},{translate:'0 0'}],{duration:210,easing:quick});
-	}
-	grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=settle;
-	function cancelPanel(){
-		panelMotion?.cancel();
-		panelMotion=null;
-		slide=null;
-	}
-	function offset(dialog,origin){
-		const a=origin?.getBoundingClientRect(),b=dialog.getBoundingClientRect();
-		const x=a?.width?(a.left+a.width/2-b.left-b.width/2)*.14:0;
-		const y=a?.width?(a.top+a.height/2-b.top-b.height/2)*.14:26;
-		return 'translate('+clamp(x,-48,48)+'px,'+clamp(y,-48,48)+'px) scale(.95)';
-	}
-	function arrive(dialog,origin,inside,back){
-		finish();
-		dialog.style.translate='';
-		if(!pointer||reduced.matches||!dialog.animate)return;
-		if(inside){
-			const content=ui('sheet-body');
-			content.animate([{opacity:.25,transform:'translateX('+(back?-22:22)+'px)'},{opacity:1,transform:'none'}],{duration:180,easing:quick});
-			return;
-		}
-		cancelPanel();
-		panelMotion=dialog.animate([{transform:offset(dialog,origin),opacity:0},{transform:'none',opacity:1}],{duration:210,easing:quick});
-	}
-	function depart(dialog,origin,done,instant){
-		if(instant||!pointer||reduced.matches||!dialog.animate){
-			cancelPanel();
-			done();
-			return;
-		}
-		const {transform,opacity}=getComputedStyle(dialog);
-		cancelPanel();
-		const destination=dialog.style.translate?'translateY(50px)':offset(dialog,origin);
-		panelMotion=dialog.animate([{transform,opacity},{transform:destination,opacity:0}],{duration:160,easing:ease,fill:'forwards'});
-		panelMotion.onfinish=()=>{cancelPanel();done();};
-	}
 	// The native range remains keyboard operable. Its circular track runs
 	// clockwise from seven o'clock and commits only once on release.
 	const level=ui('brightness'),hub=ui('hub');
@@ -436,6 +370,6 @@ function createInstrument(){
 		ui('paint').style.setProperty('--hue-angle',ui('hue-strip').querySelector('input').value+'deg');
 		miniatures();
 	}
-	return {sync,arrive,depart,cancelPanel};
+	return {sync,finish};
 }
 // AI: end

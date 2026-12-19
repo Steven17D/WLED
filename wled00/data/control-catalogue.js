@@ -87,7 +87,15 @@ function createStudio(){
 		entry.pick=button('',event=>choose(entry,event.detail===0),'pick');
 		entry.pick.title=name;
 		entry.pick.setAttribute('aria-label',name);
-		entry.pick.append(kind==='fx'?effectThumb(id):paletteThumb(id),node('span',name,'result-name'));
+		const art=kind==='fx'?effectThumb(id):paletteThumb(id);
+		// A controller can list more effects than we have previews for.
+		// Keep those keys distinguishable by their real firmware numbers.
+		if(kind==='fx'&&art.querySelector('.icon')){
+			const number='FX '+id;
+			art.replaceChildren(node('span',number,'effect-id'));
+			entry.pick.setAttribute('aria-label',name+', '+number);
+		}
+		entry.pick.append(art,node('span',name,'result-name'));
 		entry.star=button('',()=>toggle(entry),'star');
 		entry.star.append(icon('star'));star(entry);
 		entry.pick.tabIndex=entry.star.tabIndex=-1;
@@ -97,8 +105,11 @@ function createStudio(){
 	function measure(){
 		const w=list.clientWidth,h=list.clientHeight;
 		if(!w||!h)return false;
-		const x=w<265?1:Math.max(2,Math.floor((w+12)/(h<300?178:252)));
-		const y=Math.max(1,Math.floor((h+8)/(h<290?90:w<480?140:166)));
+		// Use the same seam and minimum thumbnail sizes as the responsive
+		// grid. Bound the number of simultaneous previews on big displays.
+		const style=getComputedStyle(list),gap=parseFloat(style.columnGap);
+		const count=(size,axis,max)=>clamp(Math.floor((size+gap)/(parseFloat(style.getPropertyValue('--look-'+axis))+gap)),1,max);
+		const x=count(w,'width',8),y=count(h,'height',8);
 		if(columns===x&&capacity===x*y&&list.style.gridTemplateColumns)return false;
 		columns=x;
 		capacity=x*y;
@@ -127,7 +138,7 @@ function createStudio(){
 		next.setAttribute('aria-disabled',String(start+capacity>=found.length));
 		const count=found.length;
 		const range=visible.length>1?(start+1)+'–'+(start+visible.length):String(start+1);
-		setText('result-count',count?range+' / '+count:'0');
+		setText('result-count',count?range+'/'+count:'0');
 		scrub.max=Math.max(1,Math.ceil(count/capacity));
 		scrub.value=1+start/capacity;
 		scrub.disabled=count<=capacity;
@@ -228,7 +239,7 @@ function createStudio(){
 		paletteData=model.palx;
 		const view=views[kind];
 		search.value=view.query;
-		search.placeholder='Search '+view.label+'…';
+		search.placeholder='Search…';
 		search.setAttribute('aria-label','Search '+view.label);
 		filter(false,false,direction);
 	}
